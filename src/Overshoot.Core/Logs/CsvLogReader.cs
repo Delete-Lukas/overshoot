@@ -31,7 +31,7 @@ public static class CsvLogReader
         var flights = new List<FlightLog>();
         var cells = new List<Range>();
         var settings = new LogSettings();
-        FlightBuilder? flight = null;
+        CsvFlight? flight = null;
         char separator = ',';
         long lineCount = 0;
         int linesBeforeColumnNames = 0;
@@ -45,8 +45,6 @@ public static class CsvLogReader
                     progress?.Report((double)stream.Position / stream.Length);
             }
 
-            if (lineCount == 1 && line.StartsWith("H Product:", StringComparison.Ordinal))
-                throw new LogReadException(LogErrorCode.RawLogNotSupportedYet, sourceName);
             if (string.IsNullOrWhiteSpace(line))
                 continue;
 
@@ -76,7 +74,7 @@ public static class CsvLogReader
 
             if (IsColumnNames(line, cells))
             {
-                flight = new FlightBuilder(sourceName, flights.Count + 1, settings, line, cells);
+                flight = new CsvFlight(sourceName, flights.Count + 1, settings, line, cells);
             }
             else if (cells.Count >= 2)
             {
@@ -101,9 +99,9 @@ public static class CsvLogReader
         return flights;
     }
 
-    private static void AddIfNotEmpty(List<FlightLog> flights, FlightBuilder builder)
+    private static void AddIfNotEmpty(List<FlightLog> flights, CsvFlight flight)
     {
-        if (builder.Build() is { } log)
+        if (flight.Build() is { } log)
             flights.Add(log);
     }
 
@@ -172,132 +170,49 @@ public static class CsvLogReader
         }
     }
 
-    /// <summary>Collects the rows of one flight and turns them into a <see cref="FlightLog"/>.</summary>
-    private sealed class FlightBuilder
+    /// <summary>Turns the rows of one flight into numbers.</summary>
+    private sealed class CsvFlight
     {
-        private readonly string _sourceName;
-        private readonly int _flightNumber;
-        private readonly LogSettings _settings;
-        private readonly string[] _names;
+        private readonly FlightBuilder _builder;
+        private readonly int _columnCount;
         private readonly int _timeColumn;
         private readonly double _timeToSeconds;
 
-        private readonly List<double> _time = [];
-        private readonly List<float>[] _columns;
-        private readonly int[] _unreadable;
-        private double _firstTime;
-        private int _malformedRows;
-        private int _rowsBackInTime;
-
-        public FlightBuilder(string sourceName, int flightNumber, LogSettings settings, string line, List<Range> cells)
+        public CsvFlight(string sourceName, int flightNumber, LogSettings settings, string line, List<Range> cells)
         {
-            _sourceName = sourceName;
-            _flightNumber = flightNumber;
-            _settings = settings;
-
             var columns = cells.Select(cell => SplitUnit(line[cell])).ToArray();
-            _names = columns.Select(column => column.Name).ToArray();
-            _timeColumn = Array.IndexOf(_names, "time");
+            string[] names = [.. columns.Select(column => column.Name)];
+            _columnCount = names.Length;
+            _timeColumn = Array.IndexOf(names, "time");
 
             // Betaflight counts time in microseconds unless the column says something else.
             _timeToSeconds = columns[_timeColumn].Unit switch { "s" => 1, "ms" => 1e-3, _ => 1e-6 };
-
-            _columns = _names.Select(_ => new List<float>()).ToArray();
-            _unreadable = new int[_names.Length];
+            _builder = new FlightBuilder(sourceName, flightNumber, settings, names, _timeColumn);
         }
 
         public void AddRow(string line, List<Range> cells)
         {
-            if (cells.Count != _names.Length || !TryParse(line.AsSpan(cells[_timeColumn]), out double time) || !double.IsFinite(time))
+            if (cells.Count != _columnCount || !TryParse(line.AsSpan(cells[_timeColumn]), out double time) || !double.IsFinite(time))
             {
-                _malformedRows++;
+                _builder.MalformedRows++;
                 return;
             }
-
-            time *= _timeToSeconds;
-            if (_time.Count == 0)
-                _firstTime = time;
-            else if (time - _firstTime <= _time[^1])
-            {
-                _rowsBackInTime++;
+            if (!_builder.TryStartSample(time * _timeToSeconds))
                 return;
-            }
-            _time.Add(time - _firstTime);
 
-            for (int i = 0; i < _columns.Length; i++)
+            for (int i = 0; i < _columnCount; i++)
             {
                 ReadOnlySpan<char> text = line.AsSpan(cells[i]).Trim();
                 if (TryParse(text, out double value) && double.IsFinite(value))
-                {
-                    _columns[i].Add((float)value);
-                }
+                    _builder.AddValue(i, (float)value);
+                else if (text.IsEmpty)
+                    _builder.AddValue(i, float.NaN); // normal: not every field exists in every row
                 else
-                {
-                    // An empty cell is normal: not every field exists in every row.
-                    if (text.Length > 0)
-                        _unreadable[i]++;
-                    _columns[i].Add(float.NaN);
-                }
+                    _builder.AddUnreadable(i);
             }
         }
 
-        /// <summary>Returns null if there are not enough rows to be a flight.</summary>
-        public FlightLog? Build()
-        {
-            if (_time.Count < 2)
-                return null;
-
-            var notices = new List<LogNotice>();
-            var fields = new Dictionary<string, float[]>();
-            var textColumns = new List<string>();
-            int unreadableValues = 0;
-
-            for (int i = 0; i < _names.Length; i++)
-            {
-                if (i == _timeColumn || _names[i].Length == 0)
-                    continue;
-                if (_unreadable[i] > _time.Count / 2)
-                {
-                    textColumns.Add(_names[i]);
-                    continue;
-                }
-                unreadableValues += _unreadable[i];
-                float[] values = [.. _columns[i]];
-                if (!Array.TrueForAll(values, float.IsNaN))
-                    fields.TryAdd(_names[i], values);
-            }
-
-            double[] time = [.. _time];
-            SampleTiming.Result timing = SampleTiming.Measure(time);
-
-            if (_settings.Count == 0)
-                notices.Add(new LogNotice(NoticeCode.NoSettings));
-            if (_malformedRows > 0)
-                notices.Add(new LogNotice(NoticeCode.MalformedRowsSkipped, _malformedRows));
-            if (_rowsBackInTime > 0)
-                notices.Add(new LogNotice(NoticeCode.TimeNotIncreasing, _rowsBackInTime));
-            if (timing.GapCount > 0)
-                notices.Add(new LogNotice(NoticeCode.TimeGaps, timing.GapCount, timing.GapSeconds));
-            if (unreadableValues > 0)
-                notices.Add(new LogNotice(NoticeCode.UnreadableValues, unreadableValues));
-            if (textColumns.Count > 0)
-                notices.Add(new LogNotice(NoticeCode.TextColumnsSkipped, string.Join(", ", textColumns)));
-            if (_settings.ExpectedSampleRate is { } expected && Math.Abs(expected - timing.SampleRate) > 0.1 * expected)
-                notices.Add(new LogNotice(NoticeCode.SampleRateMismatch, expected, timing.SampleRate));
-            if (_settings.GyroScale is { } scale && Math.Abs(scale - 1) > 1e-6)
-                notices.Add(new LogNotice(NoticeCode.GyroNotInDegrees, scale));
-
-            return new FlightLog
-            {
-                SourceName = _sourceName,
-                FlightNumber = _flightNumber,
-                Time = time,
-                Fields = fields,
-                Settings = _settings,
-                SampleRate = timing.SampleRate,
-                Notices = notices,
-            };
-        }
+        public FlightLog? Build() => _builder.Build();
 
         private static bool TryParse(ReadOnlySpan<char> text, out double value) =>
             double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value);

@@ -12,6 +12,12 @@ public enum NoticeCode
     /// <summary>{0} rows had the wrong number of values and were skipped.</summary>
     MalformedRowsSkipped,
 
+    /// <summary>{0} places in a raw log were damaged and skipped.</summary>
+    DamagedPlaces,
+
+    /// <summary>{0} recordings in the file contain no flight data.</summary>
+    EmptyRecordings,
+
     /// <summary>{0} rows went backwards in time and were skipped.</summary>
     TimeNotIncreasing,
 
@@ -38,9 +44,12 @@ public sealed record LogNotice(NoticeCode Code, params object[] Values);
 public enum LogErrorCode
 {
     EmptyFile,
-    RawLogNotSupportedYet,
     NotABlackboxCsv,
+    NotABlackboxLog,
     NoData,
+
+    /// <summary>The raw log stores numbers in a way that we do not know.</summary>
+    UnknownEncoding,
 }
 
 /// <summary>Thrown when a file cannot be opened. The app shows a translated text for the code.</summary>

@@ -70,7 +70,7 @@ public sealed class MainViewModelTests : IDisposable
         await _app.LoadFilesAsync([MakeFile("good.csv", "loopIteration,time,gyroADC[0]\n0,0,1\n1,1000,2\n")]);
         FlightViewModel? open = _app.SelectedFlight;
 
-        await _app.LoadFilesAsync([MakeFile("raw.bbl", "H Product:Blackbox"), Path.Combine(_folder, "missing.csv")]);
+        await _app.LoadFilesAsync([MakeFile("raw.bbl", "not a log"), Path.Combine(_folder, "missing.csv")]);
 
         Assert.Same(open, _app.SelectedFlight);
         Assert.Contains("raw.bbl", _app.ErrorText);

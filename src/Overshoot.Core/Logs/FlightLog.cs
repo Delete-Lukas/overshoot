@@ -36,4 +36,16 @@ public sealed class FlightLog
 
     /// <summary>Returns the column, or null if this log does not contain it.</summary>
     public float[]? Get(string fieldName) => Fields.GetValueOrDefault(fieldName);
+
+    /// <summary>The same flight with one more notice.</summary>
+    internal FlightLog With(LogNotice notice) => new()
+    {
+        SourceName = SourceName,
+        FlightNumber = FlightNumber,
+        Time = Time,
+        Fields = Fields,
+        Settings = Settings,
+        SampleRate = SampleRate,
+        Notices = [.. Notices, notice],
+    };
 }

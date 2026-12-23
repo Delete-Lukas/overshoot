@@ -165,7 +165,6 @@ public class CsvLogReaderTests
     [InlineData("a\0b,c\n", LogErrorCode.NotABlackboxCsv)]
     [InlineData("loopIteration,time,x\n", LogErrorCode.NoData)]
     [InlineData("loopIteration,time,x\n0,0,1\n", LogErrorCode.NoData)]
-    [InlineData("H Product:Blackbox flight data recorder by Nicholas Sherlock\nH Data version:2\n", LogErrorCode.RawLogNotSupportedYet)]
     public void Files_that_cannot_be_used_give_a_clear_error(string content, LogErrorCode expected) =>
         Assert.Equal(expected, Assert.Throws<LogReadException>(() => Read(content)).Code);
 

@@ -172,10 +172,7 @@ public sealed partial class MainViewModel : ObservableObject
             string name = Path.GetFileName(paths[i]);
             try
             {
-                if (Path.GetExtension(name).ToLowerInvariant() is ".bbl" or ".bfl")
-                    throw new LogReadException(LogErrorCode.RawLogNotSupportedYet, name);
-                using var stream = new FileStream(paths[i], FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1 << 16);
-                flights.AddRange(CsvLogReader.Read(stream, name, fileProgress, cancel));
+                flights.AddRange(LogFile.Read(paths[i], fileProgress, cancel));
             }
             catch (LogReadException e)
             {
