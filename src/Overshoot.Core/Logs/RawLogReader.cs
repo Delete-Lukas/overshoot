@@ -131,7 +131,7 @@ public static class RawLogReader
                 {
                     'I' => ReadMainFrame(intra, isIntra: true),
                     'P' => ReadMainFrame(inter, isIntra: false),
-                    'E' => ReadEvent(ref jumpAllowed),
+                    'E' => ReadEvent(ref jumpAllowed, builder),
                     'S' or 'G' or 'H' => _frames.TryGetValue(type, out FrameDefinition? other) && SkipFrame(other),
                     _ => false,
                 };
@@ -341,14 +341,17 @@ public static class RawLogReader
             }
         }
 
-        /// <summary>Events are rare messages like "flight mode changed". They are only read to find the next frame.</summary>
-        private bool ReadEvent(ref bool jumpAllowed)
+        /// <summary>Events are rare messages like "flight mode changed".</summary>
+        private bool ReadEvent(ref bool jumpAllowed, FlightBuilder builder)
         {
             switch (ReadByte())
             {
                 case 0:  // beep, used to sync a video
-                case 15: // disarm
                     ReadUnsigned();
+                    return true;
+                case 15:
+                    ReadUnsigned();
+                    AddDisarmed(builder);
                     return true;
                 case 13: // setting changed in flight
                     if (ReadByte() < 128)
@@ -361,9 +364,20 @@ public static class RawLogReader
                     ReadUnsigned();
                     jumpAllowed = true;
                     return true;
-                case 30: // flight mode
-                    ReadUnsigned();
-                    ReadUnsigned();
+                case 30: // flight mode: one bit for each switch, new state and old state
+                    uint now = ReadUnsigned();
+                    uint before = ReadUnsigned();
+                    uint switchedOn = now & ~before;
+                    if ((before & ~now & 1) != 0)
+                    {
+                        AddDisarmed(builder);
+                        return true;
+                    }
+                    FlightEventKind kind = (switchedOn & 1) != 0 ? FlightEventKind.Armed
+                        : (switchedOn & 2) != 0 ? FlightEventKind.AngleMode
+                        : (switchedOn & 4) != 0 ? FlightEventKind.HorizonMode
+                        : FlightEventKind.ModeChanged;
+                    builder.Events.Add(new FlightEvent(builder.LastTime, kind));
                     return true;
                 case 255:
                     _logEnds = _pos < end && data.AsSpan(_pos, end - _pos).StartsWith("End of log"u8);
@@ -371,6 +385,13 @@ public static class RawLogReader
                 default:
                     return false;
             }
+        }
+
+        /// <summary>Betaflight can write two messages about the same disarming.</summary>
+        private static void AddDisarmed(FlightBuilder builder)
+        {
+            if (builder.Events.LastOrDefault() is not { Kind: FlightEventKind.Disarmed })
+                builder.Events.Add(new FlightEvent(builder.LastTime, FlightEventKind.Disarmed));
         }
 
         // ---------- numbers ----------

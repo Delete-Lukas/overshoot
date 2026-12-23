@@ -31,12 +31,12 @@ public sealed class FlightAnalysis
         // The three axes are independent, so they can be calculated at the same time.
         Parallel.ForEach(axes, new ParallelOptions { CancellationToken = cancel, MaxDegreeOfParallelism = 3 }, axis =>
         {
-            Spectrum? SpectrumOf(string field) =>
-                log.Get(field) is { } values ? Analysis.Noise.CalculateSpectrum(log, values, range, cancel) : null;
+            Spectrum? SpectrumOf(Signal signal) =>
+                Signals.Read(log, signal, axis).Values is { } values ? Analysis.Noise.CalculateSpectrum(log, values, range, cancel) : null;
 
             steps[(int)axis] = StepResponse.Calculate(log, axis, range, cancel);
             noise[(int)axis] = new AxisNoise(
-                SpectrumOf(FlightFields.GyroUnfiltered(axis)), SpectrumOf(FlightFields.Gyro(axis)), SpectrumOf(FlightFields.D(axis)));
+                SpectrumOf(Signal.GyroUnfiltered), SpectrumOf(Signal.Gyro), SpectrumOf(Signal.D));
         });
 
         return new FlightAnalysis { Log = log, Range = range, Steps = steps, Noise = noise, MotorLimitShare = MotorLimit(log, range) };

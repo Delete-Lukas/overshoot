@@ -28,6 +28,11 @@ internal sealed class FlightBuilder
         _unreadable = new int[names.Length];
     }
 
+    public List<FlightEvent> Events { get; } = [];
+
+    /// <summary>Time of the newest sample.</summary>
+    public double LastTime => _time.Count > 0 ? _time[^1] : 0;
+
     /// <summary>Rows with the wrong number of values.</summary>
     public int MalformedRows { get; set; }
 
@@ -119,6 +124,7 @@ internal sealed class FlightBuilder
             Settings = _settings,
             SampleRate = timing.SampleRate,
             Notices = notices,
+            Events = Events,
         };
     }
 }

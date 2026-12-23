@@ -54,6 +54,10 @@ public sealed record ThrottleMap(double[] Frequency, double[,] Amplitude, int[] 
     public const int Rows = 100 / PercentPerRow;
 }
 
+/// <summary>Noise strength for every combination of time and frequency.</summary>
+/// <param name="Amplitude">[frequency row, time column]. NaN where there is no data.</param>
+public sealed record TimeMap(double[] Frequency, double[,] Amplitude, double Start, double End);
+
 /// <summary>Finds out which frequencies are in a signal, using the Fourier transform (FFT).</summary>
 public static class Noise
 {
@@ -110,6 +114,35 @@ public static class Noise
                 amplitude[row, bin] = counts[row] < FewestWindowsPerRow ? double.NaN : Math.Sqrt(power[row][bin] / counts[row]);
         }
         return new ThrottleMap(windows.Frequencies, amplitude, counts);
+    }
+
+    /// <summary>Noise strength for every moment of the flight, with at most the given number of columns.</summary>
+    /// <returns>Null if there is no complete window of data.</returns>
+    public static TimeMap? CalculateTimeMap(
+        FlightLog log, float[] values, int columns, (double Start, double End)? range = null, CancellationToken cancel = default)
+    {
+        (int first, int last) = Signals.Indexes(log, range);
+        double start = log.Time[first], end = log.Time[last];
+        var windows = new WindowReader(log, values, MapWindowSeconds, range, cancel);
+        columns = Math.Clamp((int)((end - start) / (MapWindowSeconds / 2)), 1, columns);
+        var power = new double[columns][];
+        var counts = new int[columns];
+        while (windows.Next())
+        {
+            double middle = log.Time[windows.Start + windows.Length / 2];
+            int column = Math.Clamp((int)((middle - start) / (end - start) * columns), 0, columns - 1);
+            windows.AddPowerTo(power[column] ??= new double[windows.Bins]);
+            counts[column]++;
+        }
+        if (counts.All(count => count == 0))
+            return null;
+        var amplitude = new double[windows.Bins, columns];
+        for (int bin = 0; bin < windows.Bins; bin++)
+        {
+            for (int column = 0; column < columns; column++)
+                amplitude[bin, column] = counts[column] == 0 ? double.NaN : Math.Sqrt(power[column][bin] / counts[column]);
+        }
+        return new TimeMap(windows.Frequencies, amplitude, start, end);
     }
 
     /// <summary>Cuts a signal into overlapping windows and transforms each one. Skips windows with gaps.</summary>

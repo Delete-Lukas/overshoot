@@ -30,6 +30,9 @@ public sealed class FlightLog
     /// <summary>True for computer-made logs. The app must always show this clearly.</summary>
     public bool IsSynthetic => Settings.Get(LogSettings.SyntheticKey) == "1";
 
+    /// <summary>What happened during the flight, for example a changed flight mode. Only raw logs contain this.</summary>
+    public IReadOnlyList<FlightEvent> Events { get; init; } = [];
+
     public int SampleCount => Time.Length;
 
     public double Duration => Time[^1];
@@ -47,5 +50,11 @@ public sealed class FlightLog
         Settings = Settings,
         SampleRate = SampleRate,
         Notices = [.. Notices, notice],
+        Events = Events,
     };
 }
+
+public enum FlightEventKind { Armed, Disarmed, AngleMode, HorizonMode, ModeChanged }
+
+/// <param name="Time">Seconds since the start of the log.</param>
+public sealed record FlightEvent(double Time, FlightEventKind Kind);

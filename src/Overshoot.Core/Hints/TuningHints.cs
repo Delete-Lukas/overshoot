@@ -126,7 +126,7 @@ public static class TuningHints
         Confidence ConfidenceOf(Spectrum spectrum) => spectrum.Windows >= 40 ? Confidence.Medium : Confidence.Low;
 
         if (noise.Unfiltered is { } unfiltered
-            && settings.GetNumber("rpm_filter_harmonics") == 0
+            && (settings.GetNumber("rpm_filter_harmonics") ?? settings.GetNumber("gyro_rpm_notch_harmonics")) == 0
             && unfiltered.StrongestPeak(NoiseStartsAtHz, Highest) is { } motor
             && motor.Amplitude > PeakAmplitudeLimit && motor.Prominence > PeakProminenceLimit)
         {

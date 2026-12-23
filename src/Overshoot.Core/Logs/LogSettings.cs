@@ -37,6 +37,19 @@ public sealed class LogSettings
             ? number
             : null;
 
+    /// <summary>Reads a list like "45,80,40". Returns an empty list if it is missing or contains something else.</summary>
+    public double[] GetNumbers(string key)
+    {
+        string[] parts = (Get(key) ?? "").Split(',');
+        var numbers = new double[parts.Length];
+        for (int i = 0; i < parts.Length; i++)
+        {
+            if (!double.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out numbers[i]))
+                return [];
+        }
+        return numbers;
+    }
+
     /// <summary>
     /// How many samples per second should be in the log according to the settings,
     /// or null if the file does not say so.

@@ -69,7 +69,52 @@ public sealed class StepResponseResult
 
     /// <summary>Where the curve settles. Should be close to 1.</summary>
     public double? FinalValue { get; init; }
+
+    /// <summary>The same behaviour seen as frequencies. Null if there is no result.</summary>
+    public FrequencyResponse? Frequencies { get; init; }
 }
+
+/// <summary>
+/// How well the gyro follows slow and fast stick movements.
+/// Only frequencies are included where the log contains enough stick movement for a reliable answer.
+/// </summary>
+/// <param name="Hz">Movements per second.</param>
+/// <param name="Follow">How much of the movement arrives (closed loop). 1 = everything.</param>
+/// <param name="Error">How much error is left compared to the movement (sensitivity). Above 1 the loop makes it worse.</param>
+public sealed record FrequencyResponse(double[] Hz, double[] Follow, double[] Error)
+{
+    /// <summary>The first frequency where only 71 % (-3 dB) arrives, or null if the log does not reach it.</summary>
+    public double? Bandwidth
+    {
+        get
+        {
+            for (int i = 1; i < Hz.Length; i++)
+            {
+                if (Follow[i] < Math.Sqrt(0.5) && Follow[i - 1] >= Math.Sqrt(0.5))
+                    return Hz[i];
+            }
+            return null;
+        }
+    }
+
+    /// <summary>The largest value of <see cref="Error"/> and its frequency.</summary>
+    public (double Hz, double Value)? ErrorPeak
+    {
+        get
+        {
+            if (Hz.Length == 0)
+                return null;
+            int top = Enumerable.Range(0, Hz.Length).MaxBy(i => Error[i]);
+            // At the edge the real peak may be higher and further away.
+            return top == Hz.Length - 1 ? null : (Hz[top], Error[top]);
+        }
+    }
+}
+
+/// <summary>Which windows are used.</summary>
+/// <param name="SmallestInput">Windows where the setpoint never reaches this many deg/s are skipped.</param>
+/// <param name="LargestInput">Windows with faster stick moves than this are skipped, or null.</param>
+public sealed record StepOptions(double SmallestInput = StepResponse.SmallestStickInput, double? LargestInput = null);
 
 /// <summary>
 /// Calculates the step response from normal flying.
@@ -116,8 +161,9 @@ public static class StepResponse
 
     /// <param name="range">Only this part of the flight (seconds), or null for the whole flight.</param>
     public static StepResponseResult Calculate(
-        FlightLog log, Axis axis, (double Start, double End)? range = null, CancellationToken cancel = default)
+        FlightLog log, Axis axis, (double Start, double End)? range = null, CancellationToken cancel = default, StepOptions? options = null)
     {
+        options ??= new StepOptions();
         float[]? setpoint = log.Get(FlightFields.Setpoint(axis));
         float[]? gyro = log.Get(FlightFields.Gyro(axis));
         if (setpoint is null || gyro is null)
@@ -163,7 +209,7 @@ public static class StepResponse
                 rejected++;
                 continue;
             }
-            if (largest < SmallestStickInput)
+            if (largest < options.SmallestInput || largest > options.LargestInput)
             {
                 quiet++;
                 continue;
@@ -240,6 +286,7 @@ public static class StepResponse
             Overshoot = Math.Max(0, average.Max() / final - 1),
             FinalValue = final,
             Explained = explained,
+            Frequencies = windows.CalculateFrequencies(),
         };
     }
 
@@ -274,6 +321,7 @@ public static class StepResponse
         private readonly Complex[] _totalCommon;
         private readonly double[] _totalPower;
         private readonly double[] _totalGyroPower;
+        private int _windows;
         private readonly Complex[][] _sectionCommon;
         private readonly double[][] _sectionPower;
 
@@ -322,6 +370,7 @@ public static class StepResponse
         /// <summary>Adds the window that was calculated last to the combined result.</summary>
         public void AddToTotal(int section)
         {
+            _windows++;
             for (int i = 0; i < _common.Length; i++)
             {
                 _totalCommon[i] += _common[i];
@@ -351,6 +400,35 @@ public static class StepResponse
 
         /// <summary>The response of all added windows together.</summary>
         public double[] CalculateTotal() => Divide(_totalCommon, _totalPower);
+
+        /// <summary>How well the gyro follows at each frequency.</summary>
+        public FrequencyResponse CalculateFrequencies()
+        {
+            const double largestUncertainty = 0.15, stepHz = 1;
+            var result = new List<(double Hz, double Follow, double Error)>();
+            for (double hz = stepHz; hz <= FadeOutHz; hz += stepHz)
+            {
+                // Neighbouring frequencies are combined, because a single one contains too much chance.
+                int from = (int)((hz - stepHz) * _common.Length / _rate) + 1, to = (int)((hz + stepHz) * _common.Length / _rate);
+                Complex common = 0;
+                double power = 0, gyroPower = 0;
+                for (int i = from; i <= to; i++)
+                {
+                    common += _totalCommon[i];
+                    power += _totalPower[i];
+                    gyroPower += _totalGyroPower[i];
+                }
+                double belongsTogether = power > 0 && gyroPower > 0 ? common.Magnitude * common.Magnitude / power / gyroPower : 0;
+                // The textbook formula for the uncertainty of such an average. Windows overlap and neighbouring
+                // frequencies are similar, so together they count only about 1.3 times per window.
+                double uncertainty = Math.Sqrt((1 - belongsTogether) / (2 * belongsTogether * _windows * 1.3));
+                if (!(uncertainty < largestUncertainty))
+                    break;
+                Complex follow = common / power;
+                result.Add((hz, follow.Magnitude, (1 - follow).Magnitude));
+            }
+            return new FrequencyResponse([.. result.Select(r => r.Hz)], [.. result.Select(r => r.Follow)], [.. result.Select(r => r.Error)]);
+        }
 
         /// <summary>The response of one part of the flight.</summary>
         public double[] CalculateSection(int section) => Divide(_sectionCommon[section], _sectionPower[section]);

@@ -18,6 +18,13 @@ public static class FlightFields
     public const string ThrottleCommand = "rcCommand[3]";
 
     /// <summary>
+    /// The gyro before all filters. Older logs have no own field for it, but contain it in the debug
+    /// fields if they were recorded with debug_mode GYRO_SCALED (6).
+    /// </summary>
+    public static float[]? GyroUnfilteredValues(FlightLog log, Axis axis) =>
+        log.Get(GyroUnfiltered(axis)) ?? (log.Settings.GetNumber("debug_mode") == 6 ? log.Get($"debug[{(int)axis}]") : null);
+
+    /// <summary>
     /// Throttle in percent, or null if the log has no throttle.
     /// setpoint[3] runs from 0 to 1000. Older logs only have rcCommand[3], from 1000 to 2000.
     /// </summary>
