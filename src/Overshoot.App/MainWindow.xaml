@@ -1,0 +1,262 @@
+<Window x:Class="Overshoot.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:Overshoot.App.Localization"
+        xmlns:controls="clr-namespace:Overshoot.App.Controls"
+        xmlns:logs="clr-namespace:Overshoot.Core.Logs;assembly=Overshoot.Core"
+        Title="Overshoot" Width="1360" Height="860" MinWidth="820" MinHeight="560"
+        WindowStartupLocation="CenterScreen" AllowDrop="True"
+        Background="{StaticResource WindowBrush}" Foreground="{StaticResource TextBrush}"
+        UseLayoutRounding="True">
+    <Window.Resources>
+        <controls:EqualsConverter x:Key="IsEqual" />
+    </Window.Resources>
+
+    <Window.InputBindings>
+        <KeyBinding Key="O" Modifiers="Ctrl" Command="{Binding OpenCommand}" />
+        <KeyBinding Key="D" Modifiers="Ctrl" Command="{Binding OpenDemoCommand}" />
+        <KeyBinding Key="F1" Command="{Binding ToggleShortcutsCommand}" />
+        <KeyBinding Key="Escape" Command="{Binding EscapeCommand}" />
+    </Window.InputBindings>
+
+    <DockPanel>
+        <Menu DockPanel.Dock="Top" Background="Transparent">
+            <MenuItem Header="{loc:T menu_file}">
+                <MenuItem Header="{loc:T open_log}" Command="{Binding OpenCommand}" InputGestureText="Ctrl+O" />
+                <MenuItem Header="{loc:T open_demo}" Command="{Binding OpenDemoCommand}" InputGestureText="Ctrl+D" />
+                <MenuItem Header="{loc:T save_demo}" Command="{Binding SaveDemoCommand}" />
+                <Separator />
+                <MenuItem Header="{loc:T exit}" Click="OnExit" InputGestureText="Alt+F4" />
+            </MenuItem>
+            <MenuItem Header="{loc:T menu_view}">
+                <MenuItem Header="{loc:T show_all}" Command="{Binding ShowAllCommand}" InputGestureText="Home" />
+                <MenuItem Header="{loc:T zoom_in}" Command="{Binding ZoomInCommand}" InputGestureText="+" />
+                <MenuItem Header="{loc:T zoom_out}" Command="{Binding ZoomOutCommand}" InputGestureText="-" />
+                <MenuItem Header="{loc:T zoom_selection}" Command="{Binding ZoomToSelectionCommand}" InputGestureText="Z" />
+                <MenuItem Header="{loc:T clear_selection}" Command="{Binding ClearSelectionCommand}" InputGestureText="Esc" />
+                <Separator />
+                <MenuItem Header="{loc:T fit_visible}" IsCheckable="True" IsChecked="{Binding FitVisibleRange}" InputGestureText="H" />
+            </MenuItem>
+            <MenuItem Header="{loc:T menu_language}">
+                <MenuItem Header="English" Tag="en" Click="OnLanguage" IsChecked="{Binding Language, Mode=OneWay, Converter={StaticResource IsEqual}, ConverterParameter=en}" />
+                <MenuItem Header="Deutsch" Tag="de" Click="OnLanguage" IsChecked="{Binding Language, Mode=OneWay, Converter={StaticResource IsEqual}, ConverterParameter=de}" />
+                <MenuItem Header="Français" Tag="fr" Click="OnLanguage" IsChecked="{Binding Language, Mode=OneWay, Converter={StaticResource IsEqual}, ConverterParameter=fr}" />
+            </MenuItem>
+            <MenuItem Header="{loc:T menu_help}">
+                <MenuItem Header="{loc:T shortcuts}" Command="{Binding ToggleShortcutsCommand}" InputGestureText="F1" />
+            </MenuItem>
+        </Menu>
+
+        <!-- Status line -->
+        <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="14,6"
+                Visibility="{Binding HasFlight, Converter={StaticResource ShowIf}}">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding CursorText}" Style="{StaticResource Muted}" FontFamily="Consolas" />
+                <TextBlock Text="{Binding SelectionText}" Style="{StaticResource Muted}" />
+            </DockPanel>
+        </Border>
+
+        <!-- Error message -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource ErrorBrush}" CornerRadius="6" Margin="12,4,12,4" Padding="12,8"
+                Visibility="{Binding HasError, Converter={StaticResource ShowIf}}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="{loc:T close}" Command="{Binding CloseErrorCommand}" Margin="12,0,0,0" VerticalAlignment="Top" />
+                <TextBlock Text="⚠" FontSize="15" Margin="0,0,10,0" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding ErrorText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+
+        <!-- Always visible for computer-made data -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource WarningBrush}" CornerRadius="6" Margin="12,4,12,4" Padding="12,5"
+                Visibility="{Binding IsSynthetic, Converter={StaticResource ShowIf}}">
+            <TextBlock Text="{loc:T synthetic_banner}" Foreground="#191300" FontWeight="SemiBold" FontSize="12" HorizontalAlignment="Center" TextWrapping="Wrap" />
+        </Border>
+
+        <Grid>
+            <Grid Visibility="{Binding HasFlight, Converter={StaticResource ShowIf}}" Margin="12,4,12,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="290" MinWidth="200" MaxWidth="600" />
+                    <ColumnDefinition Width="8" />
+                    <ColumnDefinition Width="*" MinWidth="400" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Side panel -->
+                <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="6">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <StackPanel Margin="14,12" DataContext="{Binding SelectedFlight}">
+                            <TextBlock Text="{loc:T info_title}" Style="{StaticResource PanelTitle}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" MinWidth="90" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                                </Grid.RowDefinitions>
+                                <Grid.Resources>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Value}">
+                                        <Setter Property="Margin" Value="0,2" />
+                                    </Style>
+                                    <Style x:Key="Name" TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+                                        <Setter Property="Margin" Value="0,2,10,2" />
+                                    </Style>
+                                </Grid.Resources>
+                                <TextBlock Grid.Row="0" Text="{loc:T info_file}" Style="{StaticResource Name}" />
+                                <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding FileText}" />
+                                <TextBlock Grid.Row="1" Text="{loc:T info_craft}" Style="{StaticResource Name}" />
+                                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CraftText}" />
+                                <TextBlock Grid.Row="2" Text="{loc:T info_firmware}" Style="{StaticResource Name}" />
+                                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding FirmwareText}" />
+                                <TextBlock Grid.Row="3" Text="{loc:T info_duration}" Style="{StaticResource Name}" />
+                                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding DurationText}" />
+                                <TextBlock Grid.Row="4" Text="{loc:T info_rate}" Style="{StaticResource Name}" />
+                                <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding RateText}" />
+                                <TextBlock Grid.Row="5" Text="{loc:T info_samples}" Style="{StaticResource Name}" />
+                                <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding SamplesText}" />
+                            </Grid>
+
+                            <StackPanel Visibility="{Binding HasNotices, Converter={StaticResource ShowIf}}" Margin="0,18,0,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="⚠" Foreground="{StaticResource WarningBrush}" Margin="0,0,6,0" />
+                                    <TextBlock Text="{loc:T notices_title}" Style="{StaticResource PanelTitle}" />
+                                </StackPanel>
+                                <ItemsControl ItemsSource="{Binding Notices}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding}" Style="{StaticResource Value}" Margin="0,0,0,8" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
+                            <TextBlock Text="{loc:T settings_title}" Style="{StaticResource PanelTitle}" Margin="0,18,0,4" />
+                            <TextBlock Text="{loc:T settings_none}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasSettings}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <ItemsControl ItemsSource="{Binding SettingGroups}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,8,0,4">
+                                            <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" Margin="0,0,0,2" />
+                                            <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Grid Margin="0,2">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="*" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="{Binding Key}" Style="{StaticResource Muted}" Margin="0,0,8,0" />
+                                                            <TextBlock Grid.Column="1" Text="{Binding Value}" Style="{StaticResource Value}" />
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+
+                <GridSplitter Grid.Column="1" Style="{StaticResource Splitter}" ResizeBehavior="PreviousAndNext" />
+
+                <DockPanel Grid.Column="2">
+                    <!-- One row of controls above all charts -->
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" LastChildFill="False">
+                        <TextBlock Text="{loc:T flight_picker}" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="2,0,8,0" />
+                        <ComboBox ItemsSource="{Binding Flights}" SelectedItem="{Binding SelectedFlight}" MinWidth="240" MaxWidth="420"
+                                  AutomationProperties.Name="{loc:T flight_picker}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="6" Padding="2" Margin="16,0" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Style="{StaticResource Segment}" Content="{loc:T axis_roll}" ToolTip="1"
+                                             IsChecked="{Binding Axis, Converter={StaticResource IsEqual}, ConverterParameter={x:Static logs:Axis.Roll}}" />
+                                <RadioButton Style="{StaticResource Segment}" Content="{loc:T axis_pitch}" ToolTip="2"
+                                             IsChecked="{Binding Axis, Converter={StaticResource IsEqual}, ConverterParameter={x:Static logs:Axis.Pitch}}" />
+                                <RadioButton Style="{StaticResource Segment}" Content="{loc:T axis_yaw}" ToolTip="3"
+                                             IsChecked="{Binding Axis, Converter={StaticResource IsEqual}, ConverterParameter={x:Static logs:Axis.Yaw}}" />
+                            </StackPanel>
+                        </Border>
+                        <Button DockPanel.Dock="Right" Content="{loc:T show_all}" Command="{Binding ShowAllCommand}" />
+                        <Button DockPanel.Dock="Right" Content="{loc:T zoom_selection}" Command="{Binding ZoomToSelectionCommand}" Margin="0,0,8,0" />
+                    </DockPanel>
+
+                    <!-- The charts. The lines between them can be dragged to change the heights. -->
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="3*" MinHeight="70" />
+                            <RowDefinition Height="6" />
+                            <RowDefinition Height="3*" MinHeight="70" />
+                            <RowDefinition Height="6" />
+                            <RowDefinition Height="2.2*" MinHeight="70" />
+                            <RowDefinition Height="6" />
+                            <RowDefinition Height="1.6*" MinHeight="70" />
+                        </Grid.RowDefinitions>
+                        <controls:LogChart Grid.Row="0" DataContext="{Binding Charts[0]}" />
+                        <GridSplitter Grid.Row="1" Style="{StaticResource Splitter}" ResizeBehavior="PreviousAndNext" />
+                        <controls:LogChart Grid.Row="2" DataContext="{Binding Charts[1]}" />
+                        <GridSplitter Grid.Row="3" Style="{StaticResource Splitter}" ResizeBehavior="PreviousAndNext" />
+                        <controls:LogChart Grid.Row="4" DataContext="{Binding Charts[2]}" />
+                        <GridSplitter Grid.Row="5" Style="{StaticResource Splitter}" ResizeBehavior="PreviousAndNext" />
+                        <controls:LogChart Grid.Row="6" DataContext="{Binding Charts[3]}" />
+                    </Grid>
+                </DockPanel>
+            </Grid>
+
+            <!-- First start -->
+            <Border Visibility="{Binding ShowWelcome, Converter={StaticResource ShowIf}}" Margin="24" CornerRadius="10"
+                    Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="520">
+                    <TextBlock Text="{loc:T welcome_title}" FontSize="22" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" />
+                    <TextBlock Text="{loc:T welcome_text}" Style="{StaticResource Muted}" FontSize="13" TextAlignment="Center" Margin="0,10,0,0" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,24">
+                        <Button Content="{loc:T open_log}" Command="{Binding OpenCommand}" Padding="18,8" Margin="0,0,10,0" />
+                        <Button Content="{loc:T open_demo}" Command="{Binding OpenDemoCommand}" Padding="18,8" />
+                    </StackPanel>
+                    <TextBlock Text="{loc:T welcome_raw}" Style="{StaticResource Muted}" TextAlignment="Center" />
+                </StackPanel>
+            </Border>
+
+            <!-- While a log is being read -->
+            <Border Visibility="{Binding IsLoading, Converter={StaticResource ShowIf}}" Background="#C00E1013">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="320">
+                    <TextBlock Text="{loc:T loading}" FontSize="15" HorizontalAlignment="Center" />
+                    <ProgressBar Value="{Binding LoadingProgress, Mode=OneWay}" Maximum="1" Margin="0,14" Height="4" />
+                    <Button Content="{loc:T cancel}" Command="{Binding CancelLoadingCommand}" HorizontalAlignment="Center" />
+                </StackPanel>
+            </Border>
+
+            <!-- F1 -->
+            <Border Visibility="{Binding ShowShortcuts, Converter={StaticResource ShowIf}}" Background="#C00E1013">
+                <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="10"
+                        Padding="24,20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <StackPanel>
+                        <TextBlock Text="{loc:T shortcuts}" Style="{StaticResource PanelTitle}" FontSize="16" />
+                        <Grid x:Name="ShortcutGrid">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                        </Grid>
+                        <Button Content="{loc:T close}" Command="{Binding ToggleShortcutsCommand}" HorizontalAlignment="Right" Margin="0,16,0,0" />
+                    </StackPanel>
+                </Border>
+            </Border>
+        </Grid>
+    </DockPanel>
+</Window>

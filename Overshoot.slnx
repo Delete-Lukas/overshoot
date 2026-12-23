@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Overshoot.App/Overshoot.App.csproj" />
+    <Project Path="src/Overshoot.Core/Overshoot.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Overshoot.Tests/Overshoot.Tests.csproj" />
+  </Folder>
+</Solution>

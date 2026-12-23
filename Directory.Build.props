@@ -1,0 +1,13 @@
+<Project>
+  <!-- Settings shared by all projects in this repository. -->
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+    <Authors>Overshoot contributors</Authors>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- A warning often points to a real bug, so warnings stop the build. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- NU1701: SkiaSharp.Views.WPF (used by ScottPlot) ships an older build that works fine here. -->
+    <NoWarn>$(NoWarn);NU1701</NoWarn>
+  </PropertyGroup>
+</Project>
