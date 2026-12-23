@@ -59,14 +59,14 @@ public sealed partial class MainViewModel : ObservableObject
         [
             new StepTool(settings), new SpectrumTool(settings), new ThrottleTool(settings), new TimeTool(settings), new ErrorTool(settings),
             new HintsTool(settings), new StatisticsTool(settings), new SetupTool(settings), new SlidersTool(settings), new FilterTool(settings), new PidTool(settings),
-            new TuneTool(settings), new FilterFinderTool(settings), new MotorTool(settings), new PropwashTool(settings), new RankingTool(settings),
+            new TuneTool(settings), new PredictTool(settings), new FilterFinderTool(settings), new MotorTool(settings), new PropwashTool(settings), new RankingTool(settings),
             new GuideTool(settings), new SymptomTool(settings), new WordsTool(settings),
         ];
         Guide = Tools.OfType<GuideTool>().Single();
         // The simple pages come first and the dictionary last.
         PageViewModel[] first =
         [
-            Guide, Tools.OfType<SymptomTool>().Single(), Tools.OfType<TuneTool>().Single(), Tools.OfType<FilterFinderTool>().Single(), Tools.OfType<MotorTool>().Single(),
+            Guide, Tools.OfType<SymptomTool>().Single(), Tools.OfType<TuneTool>().Single(), Tools.OfType<PredictTool>().Single(), Tools.OfType<FilterFinderTool>().Single(), Tools.OfType<MotorTool>().Single(),
             Tools.OfType<PropwashTool>().Single(), Tools.OfType<RankingTool>().Single(), LogPage,
         ];
         PageViewModel[] last = [Replay, Tools.OfType<WordsTool>().Single()];
@@ -117,7 +117,7 @@ public sealed partial class MainViewModel : ObservableObject
     private const string AllPagesKey = "pages.all";
 
     /// <summary>These pages are enough for the first tunes. The others are one click away.</summary>
-    private static readonly string[] BeginnerPages = ["guide", "symptoms", "tune", "motors", "log", "step", "replay", "words"];
+    private static readonly string[] BeginnerPages = ["guide", "symptoms", "tune", "predict", "motors", "log", "step", "replay", "words"];
 
     public IReadOnlyList<PageViewModel> VisiblePages => ShowAllPages ? Pages : [.. Pages.Where(page => BeginnerPages.Contains(page.Id))];
 

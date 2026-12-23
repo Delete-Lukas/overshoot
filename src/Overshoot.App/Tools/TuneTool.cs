@@ -9,52 +9,16 @@ using static Overshoot.App.Tools.ToolTexts;
 namespace Overshoot.App.Tools;
 
 /// <summary>Learns how the quad reacts and predicts what other PIDs would do, before anyone flies them.</summary>
-public sealed class TuneTool : ToolViewModel
+public sealed class TuneTool(AppSettings settings) : ToolViewModel("tune", settings,
+    new ButtonsOption("goal", "goal_balanced", "goal_calm", "goal_balanced", "goal_sharp"))
 {
-    public TuneTool(AppSettings settings) : base("tune", settings,
-        new ButtonsOption("goal", "goal_balanced", "goal_calm", "goal_balanced", "goal_sharp", "goal_own"),
-        Factor("own_p"), Factor("own_i"), Factor("own_d"), Factor("own_f"))
-    {
-        Goal.Changed += ShowSliders;
-        ShowSliders();
-        // Whoever moves a slider wants to see the own values.
-        foreach (NumberOption option in Options.OfType<NumberOption>())
-        {
-            option.Changed += () =>
-            {
-                if (option.Value != 1)
-                    Goal.Saved = "goal_own";
-            };
-        }
-    }
-
-    private void ShowSliders()
-    {
-        foreach (NumberOption option in Options.OfType<NumberOption>())
-            option.IsVisible = Goal.Value == "goal_own";
-    }
-
-    private static NumberOption Factor(string key) => new(key, 1, 0.5, 1.5, 0.05, "×");
-
-    private ButtonsOption Goal => (ButtonsOption)Options[0];
-
-    /// <summary>The factors belong to the PIDs of one flight, so another flight starts at 1 again.</summary>
-    protected override void OnMainFlightChanged(FlightLog log)
-    {
-        foreach (NumberOption option in Options.OfType<NumberOption>())
-            option.Reset();
-        if (Goal.Value == "goal_own")
-            Goal.Reset();
-    }
-
     protected override ToolResult Calculate(IReadOnlyList<ToolInput> flights, CancellationToken cancel)
     {
         ToolInput flight = flights[0];
         FlightAnalysis analysis = AnalysisCache.Get(flight, cancel);
         IReadOnlyList<AxisPid> pids = PidSliders.FromLog(flight.Log.Settings);
         bool hasD2 = pids.Any(pid => pid.D2 is > 0);
-        double[] own = [.. Options.OfType<NumberOption>().Select(option => option.Value)];
-        string goal = Goal.Value;
+        string goal = ((ButtonsOption)Options[0]).Value;
 
         var steps = new List<PlotModel>();
         var disturbances = new List<PlotModel>();
@@ -84,16 +48,12 @@ public sealed class TuneTool : ToolViewModel
             }
 
             isLearned = true;
-            GainFactors factors = new(own[0], own[1], own[2], own[3]);
-            if (goal != "goal_own")
-            {
-                TuneSuggestion suggestion = TuneFinder.Find(models,
-                    goal switch { "goal_calm" => TuneGoal.Calm, "goal_sharp" => TuneGoal.Sharp, _ => TuneGoal.Balanced },
-                    analysis.Noise[(int)axis].DTerm?.Rms(TuningHints.NoiseStartsAtHz, double.MaxValue), TuningHints.DTermNoiseLimit);
-                factors = suggestion.Step;
-                goesOn |= suggestion.NeedsMoreSteps;
-                missesLimits |= !suggestion.ReachesLimits;
-            }
+            TuneSuggestion suggestion = TuneFinder.Find(models,
+                goal switch { "goal_calm" => TuneGoal.Calm, "goal_sharp" => TuneGoal.Sharp, _ => TuneGoal.Balanced },
+                analysis.Noise[(int)axis].DTerm?.Rms(TuningHints.NoiseStartsAtHz, double.MaxValue), TuningHints.DTermNoiseLimit);
+            GainFactors factors = suggestion.Step;
+            goesOn |= suggestion.NeedsMoreSteps;
+            missesLimits |= !suggestion.ReachesLimits;
 
             // Betaflight only knows whole numbers. The prediction uses exactly the values that will be entered.
             AxisPid? before = pids.FirstOrDefault(pid => pid.Axis == axis), after = before is null ? null : Change(before, factors);
@@ -149,7 +109,7 @@ public sealed class TuneTool : ToolViewModel
             if (isUnstable)
                 notes.Add(L["tune_unstable"]);
             else if (changes.Count == 0)
-                notes.Add(L[goal == "goal_own" ? "tune_own_start" : missesLimits ? "tune_no_better" : "tune_good"]);
+                notes.Add(L[missesLimits ? "tune_no_better" : "tune_good"]);
             else
                 commands = PidChange.Create(flight.Log.Settings, pid => newPids.GetValueOrDefault(pid.Axis, pid));
             if (changes.Count > 0 && !isUnstable)
@@ -164,6 +124,7 @@ public sealed class TuneTool : ToolViewModel
                     notes.Add(L["hints_motor_temperature"]);
             }
             notes.Add(L["tune_note"]);
+            notes.Add(L["tune_try_own"]);
             if (flights.Count > 1)
                 notes.Add(L.Format("only_main_flight", flight.Name));
         }

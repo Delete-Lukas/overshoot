@@ -244,13 +244,46 @@ public sealed class ToolPagesTests : IDisposable
         Assert.Contains("set d_roll", result.Commands);
         Assert.Contains("set d_roll = 10\n", result.Undo);
         Assert.False(result.CanCopy);
+    }
 
-        ToolViewModel tune = _app.Tools.Single(tool => tool.Id == "tune");
-        ((NumberOption)tune.Options[1]).Value = 1.5;
-        Assert.Equal("goal_own", ((ButtonsOption)tune.Options[0]).Value);
-        Assert.Contains("set p_roll = 90\n", (await Open("tune")).Commands);
+    [Fact]
+    public async Task What_if_uses_the_real_numbers_and_explains_the_result()
+    {
+        await _app.OpenDemoCommand.ExecuteAsync(null);
+        _app.SelectedFlight = _app.Flights[1];
+        ToolViewModel tool = _app.Tools.Single(tool => tool.Id == "predict");
+        NumberOption Slider(string key) => (NumberOption)tool.Options.Single(option => option.Key == key);
+        ToolResult start = await Open("predict");
+        Assert.Equal((60, 80, 10), (Slider("roll_p").Value, Slider("roll_i").Value, Slider("roll_d").Value));
+        Assert.Equal("", start.Commands);
+        Assert.Equal(4 - 1, start.Plots[1].Lines.Count); // setpoint, measured, now
+        Assert.False(Slider("pitch_p").IsVisible);
+
+        Slider("roll_d").Value = 13;
+        ToolResult more = await Open("predict");
+        Assert.Contains("set d_roll = 13\nset d_pitch = 13\nsave", more.Commands); // pitch follows
+        Assert.Contains("set d_roll = 10\n", more.Undo);
+        Assert.False(more.CanCopy);
+        Assert.Equal(Loc.Instance["predict_still_low"], more.Notes[0]);
+        Assert.Contains(more.Table!.Rows, row => row.Cells[^1] == Loc.Instance["effect_Bounce_Better"]);
+        Assert.Contains(more.Table.Rows, row => row.Cells[^1] == Loc.Instance["effect_MotorNoise_Worse"]);
+
+        ((ToggleOption)tool.Options[1]).Value = false;
+        Slider("roll_d").Value = 12;
+        Assert.Equal(13, Slider("pitch_d").Value);
+
+        Slider("roll_p").Value = 120;
+        Slider("roll_d").Value = 4;
+        ToolResult bad = await Open("predict");
+        Assert.Equal("", bad.Commands);
+        Assert.Contains(bad.Table!.Rows, row => row.Cells[^1] == Loc.Instance["effect_Reserve_Danger"]);
+
         _app.SelectedFlight = _app.Flights[0];
-        Assert.Equal(1, ((NumberOption)tune.Options[1]).Value); // the factor belonged to the other flight
+        Assert.Equal((45, 40), (Slider("roll_p").Value, Slider("roll_d").Value));
+        Slider("roll_p").Value = 47;
+        Assert.Equal(Loc.Instance["predict_ok"], (await Open("predict")).Notes[0]);
+        tool.ResetCommand.Execute(null);
+        Assert.Equal(45, Slider("roll_p").Value);
     }
 
     [Fact]
@@ -330,7 +363,7 @@ public sealed class ToolPagesTests : IDisposable
     public void Beginners_see_few_pages_and_all_pages_are_one_click_away()
     {
         Assert.Same(_app.Guide, _app.SelectedPage);
-        Assert.Equal(8, _app.VisiblePages.Count);
+        Assert.Equal(9, _app.VisiblePages.Count);
         _app.OpenPageCommand.Execute("spectrum");
         Assert.True(_app.ShowAllPages);
         Assert.Equal("spectrum", _app.SelectedPage.Id);

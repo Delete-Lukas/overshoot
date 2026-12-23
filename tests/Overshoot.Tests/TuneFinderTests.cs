@@ -30,6 +30,8 @@ public class TuneFinderTests
             Assert.Equal(SyntheticLog.MotorTime, fit.MotorTime, 0.003);
             Assert.InRange(fit.PureDelay, SyntheticLog.PureDelay - 0.001, SyntheticLog.PureDelay + 0.002); // recording adds a little
             Assert.InRange(fit.Mismatch!.Value, 0, 0.02);
+            // The I-term pauses during flicks, but in calm flight it has its full strength.
+            Assert.Equal(80 * Overshoot.Core.Simulation.PidSimulator.ScaleI, fit.CalmGainI, 2.0);
         }
     }
 
@@ -46,6 +48,43 @@ public class TuneFinderTests
         StepResponseResult real = StepResponse.Calculate(Fly(first with { Seed = 6, P = p2, I = p2 * 1.8, D = d2 }), Axis.Roll);
         Assert.Equal(real.Overshoot!.Value, predicted.Overshoot, 0.05);
         Assert.Equal(real.Delay!.Value, predicted.Delay, 0.002);
+    }
+
+    [Fact]
+    public void A_real_flick_is_replayed_with_other_PIDs()
+    {
+        // Both flights have the same stick moves (same seed), so the prediction can be compared with what really happened.
+        var before = new SyntheticLog.Flight("SYNTHETIC before", 5) { P = 60, I = 80, D = 10 };
+        FlightLog first = Fly(before), second = Fly(before with { P = 50, I = 67, D = 25 });
+        QuadModelFit fit = Learn(first);
+        FlickReplay old = FlickReplay.Find(first, Axis.Roll)!, real = FlickReplay.Find(second, Axis.Roll)!;
+        Assert.Equal(old.Start, real.Start, 0.002);
+        double size = old.Setpoint.Max() - old.Setpoint.Min();
+        Assert.True(size > 200);
+        double Error(double[] a, double[] b) => Math.Sqrt(a.Zip(b, (x, y) => (x - y) * (x - y)).Average()) / size;
+        Assert.InRange(Error(old.Predict(fit.Predict(new GainFactors())), old.Gyro), 0, 0.03);
+        double[] predicted = old.Predict(fit.Predict(new GainFactors(50 / 60.0, 67 / 80.0, 2.5)));
+        Assert.InRange(Error(predicted, real.Gyro), 0, 0.03);
+        Assert.True(Error(old.Gyro, real.Gyro) > 2 * Error(predicted, real.Gyro)); // the prediction is worth more than "nothing changes"
+        Assert.Null(FlickReplay.Find(TestLogs.Make(1000, 5, new() { ["setpoint[0]"] = _ => 0, ["gyroADC[0]"] = _ => 0 }), Axis.Roll));
+    }
+
+    [Fact]
+    public void Consequences_are_named_in_the_right_direction()
+    {
+        QuadModelFit[] models = [Learn(TestLogs.Demo[1])];
+        EffectLevel Level(WhatIf answer, EffectKind kind) => answer.Effects.Single(effect => effect.Kind == kind).Level;
+        WhatIf same = WhatIf.Calculate(models, new GainFactors(), 4);
+        Assert.All(same.Effects, effect => Assert.Equal(EffectLevel.Same, effect.Level));
+        Assert.False(same.IsDangerous || same.IsRisky);
+
+        WhatIf moreD = WhatIf.Calculate(models, new GainFactors(D: 1.3), 4);
+        Assert.Equal((EffectLevel.Better, EffectLevel.Better, EffectLevel.Worse), (Level(moreD, EffectKind.Bounce), Level(moreD, EffectKind.Reserve), Level(moreD, EffectKind.MotorNoise)));
+        WhatIf lessI = WhatIf.Calculate(models, new GainFactors(I: 0.7), 4);
+        Assert.Equal(EffectLevel.Worse, Level(lessI, EffectKind.Wind));
+        WhatIf wild = WhatIf.Calculate(models, new GainFactors(P: 2, D: 0.4), 4);
+        Assert.True(wild.IsDangerous && wild.IsFar);
+        Assert.DoesNotContain(WhatIf.Calculate(models, new GainFactors(), null).Effects, effect => effect.Kind == EffectKind.MotorNoise);
     }
 
     [Fact]

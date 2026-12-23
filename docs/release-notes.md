@@ -1,22 +1,25 @@
 ## ⚠️ Not tested on a real quad yet
 
-Nobody has flown a quad with the PIDs or filters that this version suggests. It was only checked with automatic tests, simulated flights and a few public logs. Change little, write down your old values, and check the motor temperature after every change. If the quad sounds or feels wrong, land and undo the change.
+Nobody has flown a quad with the PIDs or filters that this version suggests or predicts. It was only checked with automatic tests, simulated flights and a few public logs. Change little, write down your old values, and check the motor temperature after every change. If the quad sounds or feels wrong, land and undo the change.
 
-## New in 0.2.0
+## New in 0.3.0
 
-- **Tuning guide** for beginners: one next step with commands, undo commands and a check whether it helped
-- **What do you feel?** and a **Dictionary** in simple words
-- **Tune finder**: learns from a normal flight how your quad reacts and predicts what other PIDs would do
-- **Filter finder**: fitting low-pass frequencies, with noise and delay before and after
-- **Motor check**: which motor or propeller shakes, which motors work harder, possible desyncs
-- **Propwash**: how much the quad shakes after each throttle cut
-- **Ranking** of all open flights, **report** as a web page, **CSV export**
-- The demo now is a simulated quad, with a third flight that has a damaged propeller
+**What if?** is a new page that shows what could happen if you change P, I, D or F:
 
-Fixed:
-- Logs with `blackbox_high_resolution` were shown ten times too large.
-- Stick and throttle values of Betaflight 2026.12 are converted (not tested with a real log).
-- In small windows, pages can now be scrolled.
+- The sliders start at the real values from your log.
+- Charts show now and new: the reaction to a stick jump, your own quickest stick move with the new values, and how much wind and propwash is left.
+- A table says in plain words what you could notice, for example "Flicks stop more cleanly" or "The motors get warmer".
+- If the quad could start to shake by itself, you get a warning and no commands. Otherwise you get the commands, and the commands to undo them.
+
+It needs a flight with enough quick stick moves. If there are too few, the page says so. More than 30 % away from the values you flew, the prediction is much less certain.
+
+## Fixed
+
+- **Please update if you use the Tune finder of 0.2.0:** it often counted the I value as too weak, so the safety reserve looked better than it was. The reserve and the wind and propwash curves are now calculated with the I value from your log.
+
+## Changed
+
+- "Own values" moved from the Tune finder to the new page.
 
 ## Download
 

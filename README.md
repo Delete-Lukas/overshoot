@@ -37,6 +37,7 @@ In the log viewer, hold **Shift** and drag to select a part of the flight. All p
 | Tuning guide | For beginners: is the log good enough, what is the one next step, and did the last change help? |
 | What do you feel? | Choose a problem like “bounces after a flick” and see common reasons and what your log says |
 | Tune finder | Learns from a normal flight how your quad reacts, predicts what other PIDs would do and suggests one small step: calm, balanced or sharp |
+| What if? | Move your real P, I, D and F values and see what could happen: predicted curves, your quickest stick move with the new values, and plain sentences. Dangerous values get a warning and no commands |
 | Filter finder | Suggests low-pass frequencies for the vibrations of this flight, with noise and delay before and after |
 | Motor check | Which motor or propeller shakes the quad, which motors work harder, and possible desyncs |
 | Propwash | How much the quad shakes after each throttle cut. A click opens the moment in the log viewer |
@@ -59,6 +60,7 @@ In the log viewer, hold **Shift** and drag to select a part of the flight. All p
 
 The program speaks English, German and French.
 
+![What could happen with more D](docs/what-if.png)
 ![Motor check finds a damaged propeller](docs/motors.png)
 ![Step response of two flights](docs/step-response.png)
 ![Vibration at each throttle position](docs/throttle-map.png)
@@ -120,7 +122,7 @@ Overshoot is not connected to these projects and contains none of their code.
 ## Known limitations
 
 - **No suggestion was tested on a real quad.** The Tune finder and Filter finder were checked with simulated flights and five public logs.
-- The Tune finder uses a simple model with one motor time and one delay. It ignores wind, battery voltage and TPA. Two halves of the same flight can give different results.
+- The Tune finder and the page “What if?” use a simple model with one motor time and one delay. It ignores wind, battery voltage and TPA. Two halves of the same flight can give different results.
 - The limits for vibration, propwash and the points in the ranking are our own choice.
 - The commands of the Filter finder need Betaflight 4.4 or newer.
 - Only a few public logs were tested (Betaflight 3.2, 4.2, 4.5.1 and 4.5.2). Logs from Betaflight 2026.12 store some values differently; this was built from the source code, without a real log. A CSV export of a real flight was not tested.
@@ -144,7 +146,7 @@ Open `Overshoot.slnx`, set `Overshoot.App` as the startup project and press **F5
 | `src/Overshoot.App` | The window, charts and texts |
 | `tests/Overshoot.Tests` | Automatic tests |
 
-A tag like `v0.2.0` makes GitHub run all tests and then publish the .exe.
+A tag like `v0.3.0` makes GitHub run all tests and then publish the .exe.
 
 ## License
 

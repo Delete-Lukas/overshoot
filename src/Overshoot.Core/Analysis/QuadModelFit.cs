@@ -66,6 +66,14 @@ public sealed class QuadModelFit
     /// <summary>Measured effect of P, I, D and F, and the smoothing of the D-term in seconds.</summary>
     public double GainP { get; private init; }
     public double GainI { get; private init; }
+
+    /// <summary>
+    /// Effect of I in calm flight. Betaflight pauses the I-term during quick stick moves ("iterm relax"), and the model is learned from
+    /// exactly these moves, so <see cref="GainI"/> is often too small. Wind, propwash and the reserve need the full strength.
+    /// It comes from the PIDs in the log, or is the learned value if they are unknown.
+    /// </summary>
+    public double CalmGainI { get; private init; }
+
     public double GainD { get; private init; }
     public double GainF { get; private init; }
     public double SmoothingD { get; private init; }
@@ -105,7 +113,9 @@ public sealed class QuadModelFit
             return fit;
         double? mismatch = fit.Compare(measured);
         bool isGood = mismatch < LargestMismatch && fit.Strength > 0 && fit.GainP > 0;
-        return fit.With(isGood ? FitStatus.Ok : FitStatus.DoesNotFit, mismatch);
+        double calmI = log.Settings.GetNumbers($"{axis}PID") is [var numberP and > 0, var numberI, _]
+            ? fit.GainP * numberI * Simulation.PidSimulator.ScaleI / (numberP * Simulation.PidSimulator.ScaleP) : 0;
+        return fit.With(isGood ? FitStatus.Ok : FitStatus.DoesNotFit, mismatch, Math.Max(calmI, fit.GainI));
     }
 
     /// <summary>The model of the whole flight, and if possible models of its two halves. They show how certain the result is.</summary>
@@ -120,10 +130,10 @@ public sealed class QuadModelFit
             ? halves.Select(half => Calculate(log, axis, measured, half, cancel)).Where(model => model.Status == FitStatus.Ok) : []];
     }
 
-    private QuadModelFit With(FitStatus status, double? mismatch) => new()
+    private QuadModelFit With(FitStatus status, double? mismatch, double calmGainI) => new()
     {
         Axis = Axis, Status = status, Windows = Windows, Mismatch = mismatch, Strength = Strength, MotorTime = MotorTime, PureDelay = PureDelay,
-        AirBrake = AirBrake, GainP = GainP, GainI = GainI, GainD = GainD, GainF = GainF, SmoothingD = SmoothingD, LeadF = LeadF,
+        AirBrake = AirBrake, GainP = GainP, GainI = GainI, CalmGainI = calmGainI, GainD = GainD, GainF = GainF, SmoothingD = SmoothingD, LeadF = LeadF,
     };
 
     // ---------- prediction ----------
@@ -133,10 +143,10 @@ public sealed class QuadModelFit
         Strength * Complex.Exp(new Complex(0, -w * PureDelay)) / (new Complex(AirBrake, w) * new Complex(1, w * MotorTime));
 
     /// <summary>The part of the PIDs that reacts to the gyro.</summary>
-    private Complex Brake(double w, GainFactors k)
+    private Complex Brake(double w, GainFactors k, double gainI)
     {
         Complex s = new(0, w), smooth = 1 + s * SmoothingD;
-        return GainP * k.P + GainI * k.I / s + GainD * k.D * s / (smooth * smooth);
+        return GainP * k.P + gainI * k.I / s + GainD * k.D * s / (smooth * smooth);
     }
 
     public LoopPrediction Predict(GainFactors k)
@@ -151,7 +161,7 @@ public sealed class QuadModelFit
             double hz = Math.Max(n, 0.01) * rate / Size, w = 2 * Math.PI * hz, share = hz / FadeOutHz;
             Complex quad = Quad(w), s = new(0, w);
             Complex forward = GainP * k.P + GainI * k.I / s + GainF * k.F * s * Complex.Exp(s * LeadF);
-            Complex value = quad * forward / (1 + quad * Brake(w, k)) * Math.Pow(2, -share * share / 2);
+            Complex value = quad * forward / (1 + quad * Brake(w, k, GainI)) * Math.Pow(2, -share * share / 2);
             values[n] = value;
             if (n is > 0 and < Size / 2)
                 values[Size - n] = Complex.Conjugate(value);
@@ -173,7 +183,7 @@ public sealed class QuadModelFit
     public double Disturbance(double hz, GainFactors k)
     {
         double w = 2 * Math.PI * hz;
-        return 1 / (1 + Quad(w) * Brake(w, k)).Magnitude;
+        return 1 / (1 + Quad(w) * Brake(w, k, CalmGainI)).Magnitude;
     }
 
     /// <summary>
@@ -189,7 +199,7 @@ public sealed class QuadModelFit
         for (double hz = 0.3; hz < 400; hz *= 1.02)
         {
             double w = 2 * Math.PI * hz;
-            Complex loop = Quad(w) * Brake(w, k), distance = 1 + loop;
+            Complex loop = Quad(w) * Brake(w, k, CalmGainI), distance = 1 + loop;
             worst = Math.Max(worst, 1 / distance.Magnitude);
             if (!isFirst)
             {

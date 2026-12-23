@@ -95,11 +95,25 @@ public sealed class ButtonsOption(string key, string standard, params string[] i
 /// <summary>A number with a slider.</summary>
 public sealed partial class NumberOption(string key, double standard, double min, double max, double step, string unit = "") : ToolOption(key)
 {
-    private readonly double _standard = standard;
+    /// <summary>The value without any change.</summary>
+    public double Start { get; private set; } = standard;
 
-    public double Min => min;
+    public double Min { get; private set; } = min;
 
-    public double Max => max;
+    public double Max { get; private set; } = max;
+
+    /// <summary>Another starting value and range, for example the PIDs of another flight.</summary>
+    public void StartAt(double start, double lowest, double highest)
+    {
+        // First a range that contains the old and the new value, otherwise the slider on the screen would change the value.
+        (Min, Max) = (Math.Min(Value, lowest), Math.Max(Value, highest));
+        OnPropertyChanged(nameof(Min));
+        OnPropertyChanged(nameof(Max));
+        Value = Start = start;
+        (Min, Max) = (lowest, highest);
+        OnPropertyChanged(nameof(Min));
+        OnPropertyChanged(nameof(Max));
+    }
 
     public double Step => step;
 
@@ -116,7 +130,7 @@ public sealed partial class NumberOption(string key, double standard, double min
         set
         {
             if (double.TryParse(value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double number) && double.IsFinite(number))
-                Value = Math.Clamp(number, min, max);
+                Value = Math.Clamp(number, Min, Max);
             OnPropertyChanged();
         }
     }
@@ -127,11 +141,11 @@ public sealed partial class NumberOption(string key, double standard, double min
         set
         {
             if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double number) && double.IsFinite(number))
-                Value = Math.Clamp(number, min, max);
+                Value = Math.Clamp(number, Min, Max);
         }
     }
 
-    public override void Reset() => Value = _standard;
+    public override void Reset() => Value = Start;
 
     partial void OnValueChanged(double value) => NotifyChanged();
 }
