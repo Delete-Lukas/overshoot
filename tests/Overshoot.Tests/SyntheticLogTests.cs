@@ -10,9 +10,9 @@ public class SyntheticLogTests
         CsvLogReader.Read(new MemoryStream(Encoding.UTF8.GetBytes(SyntheticLog.CreateCsv())), SyntheticLog.FileName);
 
     [Fact]
-    public void Demo_has_two_flights_that_are_marked_as_synthetic()
+    public void Demo_has_three_flights_that_are_marked_as_synthetic()
     {
-        Assert.Equal(2, Flights.Count);
+        Assert.Equal(3, Flights.Count);
         Assert.All(Flights, flight =>
         {
             Assert.True(flight.IsSynthetic);

@@ -1,7 +1,7 @@
 <Project>
   <!-- Settings shared by all projects in this repository. -->
   <PropertyGroup>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Authors>Overshoot contributors</Authors>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

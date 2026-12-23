@@ -24,6 +24,9 @@ public enum HintCode
     /// <summary>Peak at {0} Hz with {1} deg/s, {2} times the surroundings, and the RPM filter is off.</summary>
     RpmFilterOff,
 
+    /// <summary>Motor {0} shakes the quad with {1} deg/s, {2} times more than the others.</summary>
+    MotorVibrates,
+
     /// <summary>Peak in the D-term at {0} Hz, {1} times the surroundings.</summary>
     PeakInDTerm,
 
@@ -92,6 +95,9 @@ public static class TuningHints
         if (flight.MotorLimitShare is { } share && share > MotorLimitShareLimit)
             problems.Add(new Hint(HintCode.MotorsAtLimit, null, Confidence.High, share, MotorLimitShareLimit));
 
+        if (flight.Motors?.Suspect is { } motor)
+            problems.Add(new Hint(HintCode.MotorVibrates, null, flight.Motors.VibrationWindows >= 40 ? Confidence.Medium : Confidence.Low, motor.Number, motor.Vibration, motor.Vibration / motor.Others));
+
         foreach (Axis axis in Enum.GetValues<Axis>())
         {
             CheckNoise(axis, flight.Noise[(int)axis], settings, problems);
@@ -111,6 +117,7 @@ public static class TuningHints
     private static int Order(HintCode code) => code switch
     {
         HintCode.MotorsAtLimit => 0,
+        HintCode.MotorVibrates => 1,
         HintCode.RpmFilterOff => 1,
         HintCode.NoiseAfterFilters => 2,
         HintCode.PeakInDTerm => 3,

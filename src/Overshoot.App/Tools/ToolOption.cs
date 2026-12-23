@@ -5,13 +5,17 @@ using Overshoot.App.Localization;
 namespace Overshoot.App.Tools;
 
 /// <summary>Something the user can choose above the charts of a tool. Choices are remembered for the next start.</summary>
-public abstract class ToolOption(string key) : ObservableObject
+public abstract partial class ToolOption(string key) : ObservableObject
 {
     public string Key { get; } = key;
 
     public string Label => Loc.Instance[$"option_{Key}"];
 
     public event Action? Changed;
+
+    /// <summary>Options that do nothing at the moment are hidden.</summary>
+    [ObservableProperty]
+    public partial bool IsVisible { get; set; } = true;
 
     /// <summary>The choice as text, for saving.</summary>
     public abstract string Saved { get; set; }
@@ -44,7 +48,7 @@ public sealed record Choice(string Id, string Name)
 }
 
 /// <summary>A list with one selected entry. The names are looked up as "choice_" + id.</summary>
-public sealed partial class ChoiceOption(string key, string standard, params string[] ids) : ToolOption(key)
+public partial class ChoiceOption(string key, string standard, params string[] ids) : ToolOption(key)
 {
     public IReadOnlyList<Choice> Choices { get; private set; } = MakeChoices(ids);
 
@@ -84,6 +88,9 @@ public sealed partial class ChoiceOption(string key, string standard, params str
 
     private static Choice[] MakeChoices(string[] ids) => [.. ids.Select(id => new Choice(id, Loc.Instance[$"choice_{id}"]))];
 }
+
+/// <summary>The same as a list, but all choices are visible as buttons.</summary>
+public sealed class ButtonsOption(string key, string standard, params string[] ids) : ChoiceOption(key, standard, ids);
 
 /// <summary>A number with a slider.</summary>
 public sealed partial class NumberOption(string key, double standard, double min, double max, double step, string unit = "") : ToolOption(key)

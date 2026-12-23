@@ -13,6 +13,9 @@ public sealed class LogSettings
     /// <summary>Marks logs made by <see cref="Demo.SyntheticLog"/>.</summary>
     public const string SyntheticKey = "overshoot_synthetic";
 
+    /// <summary>Marks files written by Overshoot, whose values already have the usual units.</summary>
+    public const string UsualUnitsKey = "overshoot_usual_units";
+
     private readonly Dictionary<string, string> _values = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<string> _order = [];
 

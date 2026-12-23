@@ -13,6 +13,7 @@
             <SolidColorBrush x:Key="MutedTextBrush" Color="#9AA3AF" />
             <SolidColorBrush x:Key="AccentBrush" Color="#338CED" />
             <SolidColorBrush x:Key="WarningBrush" Color="#FBB315" />
+            <SolidColorBrush x:Key="GoodBrush" Color="#0CA678" />
             <SolidColorBrush x:Key="ErrorBrush" Color="#4A1F22" />
             <BooleanToVisibilityConverter x:Key="ShowIf" />
 
@@ -42,6 +43,45 @@
                         <Setter Property="Background" Value="{StaticResource AccentBrush}" />
                     </Trigger>
                 </Style.Triggers>
+            </Style>
+
+            <!-- A list whose entries look like a row of buttons. -->
+            <Style x:Key="Buttons" TargetType="ListBox">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+                <Setter Property="ItemsPanel">
+                    <Setter.Value>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </Setter.Value>
+                </Setter>
+                <Setter Property="ItemContainerStyle">
+                    <Setter.Value>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="Box" Background="Transparent" CornerRadius="4" Padding="11,5" Margin="0,0,6,6" BorderThickness="1" BorderBrush="{StaticResource LineBrush}">
+                                            <ContentPresenter />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource MutedTextBrush}" /></Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="Box" Property="Background" Value="{StaticResource LineBrush}" />
+                                                <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                            </Trigger>
+                                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource TextBrush}" /></Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </Setter.Value>
+                </Setter>
             </Style>
 
             <!-- Small flat button that stays pressed, for roll/pitch/yaw. -->

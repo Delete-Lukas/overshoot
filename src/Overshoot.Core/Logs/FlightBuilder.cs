@@ -93,6 +93,7 @@ internal sealed class FlightBuilder
                 fields.TryAdd(_names[i], values);
         }
 
+        UseUsualUnits(fields);
         double[] time = [.. _time];
         SampleTiming.Result timing = SampleTiming.Measure(time);
 
@@ -126,5 +127,29 @@ internal sealed class FlightBuilder
             Notices = notices,
             Events = Events,
         };
+    }
+
+    /// <summary>
+    /// Betaflight can store some values in other units. Here they are converted back, so all logs can be compared:
+    /// "blackbox_high_resolution" stores them ten times larger, and since 2026.12 "rc_command_scale" is the value of a full stick
+    /// (before, a full stick was 500, and the throttle went from 1000 to 2000).
+    /// </summary>
+    private void UseUsualUnits(Dictionary<string, float[]> fields)
+    {
+        if (_settings.Get(LogSettings.UsualUnitsKey) == "1")
+            return;
+        float resolution = _settings.GetNumber("blackbox_high_resolution") == 1 ? 10 : 1;
+        float? stickScale = _settings.GetNumber("rc_command_scale") is > 0 and var number ? (float)number : null;
+        for (int i = 0; i < 4; i++)
+        {
+            string[] names = i < 3 ? [$"gyroADC[{i}]", $"gyroUnfilt[{i}]", $"setpoint[{i}]", $"rcCommand[{i}]"] : ["rcCommand[3]"];
+            foreach (string name in names)
+            {
+                if (resolution != 1 && fields.TryGetValue(name, out float[]? values))
+                    fields[name] = Array.ConvertAll(values, value => value / resolution);
+            }
+            if (stickScale is { } scale && fields.TryGetValue($"rcCommand[{i}]", out float[]? sticks))
+                fields[$"rcCommand[{i}]"] = Array.ConvertAll(sticks, value => i < 3 ? value / scale * 500 : 1000 + value / scale * 1000);
+        }
     }
 }

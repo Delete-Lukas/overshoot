@@ -9,8 +9,10 @@ public sealed class MainViewModelTests : IDisposable
     internal sealed class NoFiles : IFilePicker
     {
         public IReadOnlyList<string> PickLogs() => [];
-        public string? PickSaveCsv(string suggestedName) => null;
+        public string? PickSaveCsv(string suggestedName) => SavePath;
         public string? PickSavePng(string suggestedName) => null;
+        public string? PickSaveHtml(string suggestedName) => SavePath;
+        public string? SavePath { get; init; }
     }
 
     private readonly string _folder = Directory.CreateTempSubdirectory("overshoot-test").FullName;
@@ -34,7 +36,7 @@ public sealed class MainViewModelTests : IDisposable
         Assert.True(_app.ShowWelcome);
         await _app.OpenDemoCommand.ExecuteAsync(null);
 
-        Assert.Equal(2, _app.Flights.Count);
+        Assert.Equal(3, _app.Flights.Count);
         Assert.True(_app.IsSynthetic);
         Assert.False(_app.ShowWelcome);
         Assert.All(_app.Charts.Take(4), chart => Assert.True(chart.HasData));

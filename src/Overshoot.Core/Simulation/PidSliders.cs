@@ -34,7 +34,7 @@ public static class PidSliders
     }
 
     /// <summary>Name of the setting with the second D value, or null.</summary>
-    private static string? SecondD(LogSettings log) => log.Get("d_min") is not null ? "d_min" : log.Get("d_max") is not null ? "d_max" : null;
+    public static string? SecondD(LogSettings log) => log.Get("d_min") is not null ? "d_min" : log.Get("d_max") is not null ? "d_max" : null;
 
     public static AxisPid Apply(AxisPid pid, PidFactors factors)
     {

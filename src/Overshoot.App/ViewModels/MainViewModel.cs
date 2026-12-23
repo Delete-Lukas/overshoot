@@ -59,9 +59,20 @@ public sealed partial class MainViewModel : ObservableObject
         [
             new StepTool(settings), new SpectrumTool(settings), new ThrottleTool(settings), new TimeTool(settings), new ErrorTool(settings),
             new HintsTool(settings), new StatisticsTool(settings), new SetupTool(settings), new SlidersTool(settings), new FilterTool(settings), new PidTool(settings),
+            new TuneTool(settings), new FilterFinderTool(settings), new MotorTool(settings), new PropwashTool(settings), new RankingTool(settings),
+            new GuideTool(settings), new SymptomTool(settings), new WordsTool(settings),
         ];
-        Pages = [LogPage, .. Tools, Replay];
-        SelectedPage = LogPage;
+        Guide = Tools.OfType<GuideTool>().Single();
+        // The simple pages come first and the dictionary last.
+        PageViewModel[] first =
+        [
+            Guide, Tools.OfType<SymptomTool>().Single(), Tools.OfType<TuneTool>().Single(), Tools.OfType<FilterFinderTool>().Single(), Tools.OfType<MotorTool>().Single(),
+            Tools.OfType<PropwashTool>().Single(), Tools.OfType<RankingTool>().Single(), LogPage,
+        ];
+        PageViewModel[] last = [Replay, Tools.OfType<WordsTool>().Single()];
+        Pages = [.. first, .. Tools.Except(first).Except(last), .. last];
+        ShowAllPages = settings.ToolOptions.GetValueOrDefault(AllPagesKey) == "1";
+        SelectedPage = Guide;
 
         Viewport.CursorChanged += () =>
         {
@@ -98,17 +109,35 @@ public sealed partial class MainViewModel : ObservableObject
 
     public ReplayViewModel Replay { get; }
 
+    public GuideTool Guide { get; }
+
+    /// <summary>All pages, also the ones that are hidden for beginners.</summary>
     public IReadOnlyList<PageViewModel> Pages { get; }
 
+    private const string AllPagesKey = "pages.all";
+
+    /// <summary>These pages are enough for the first tunes. The others are one click away.</summary>
+    private static readonly string[] BeginnerPages = ["guide", "symptoms", "tune", "motors", "log", "step", "replay", "words"];
+
+    public IReadOnlyList<PageViewModel> VisiblePages => ShowAllPages ? Pages : [.. Pages.Where(page => BeginnerPages.Contains(page.Id))];
+
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsLogPage), nameof(IsReplayPage), nameof(SelectedTool), nameof(IsToolPage))]
+    [NotifyPropertyChangedFor(nameof(PagesButtonText))]
+    public partial bool ShowAllPages { get; set; }
+
+    public string PagesButtonText => ShowAllPages ? L["pages_fewer"] : L.Format("pages_more", Pages.Count - BeginnerPages.Length);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLogPage), nameof(IsReplayPage), nameof(IsGuidePage), nameof(SelectedTool), nameof(IsToolPage))]
     public partial PageViewModel SelectedPage { get; set; }
+
+    public bool IsGuidePage => SelectedPage == Guide;
 
     public bool IsLogPage => SelectedPage == LogPage;
 
     public bool IsReplayPage => SelectedPage == Replay;
 
-    public bool IsToolPage => SelectedTool is not null;
+    public bool IsToolPage => SelectedTool is not null && !IsGuidePage;
 
     public ToolViewModel? SelectedTool => SelectedPage as ToolViewModel;
 
@@ -144,6 +173,10 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool ShowShortcuts { get; set; }
+
+    /// <summary>The help about recording a useful log.</summary>
+    [ObservableProperty]
+    public partial bool ShowRecording { get; set; }
 
     public bool HasFlight => SelectedFlight is not null;
 
@@ -182,6 +215,7 @@ public sealed partial class MainViewModel : ObservableObject
             OnPropertyChanged();
             OnPropertyChanged(nameof(CursorText));
             OnPropertyChanged(nameof(SelectionText));
+            OnPropertyChanged(nameof(PagesButtonText));
             foreach (ChartViewModel chart in Charts)
                 chart.RefreshTexts();
             foreach (FlightViewModel flight in Flights)
@@ -209,6 +243,37 @@ public sealed partial class MainViewModel : ObservableObject
     {
         IReadOnlyList<string> paths = _files.PickLogs();
         return paths.Count > 0 ? LoadFilesAsync(paths, keepOpen: true) : Task.CompletedTask;
+    }
+
+    /// <summary>Opens the flight after a change. It becomes the main flight, the old one stays for comparison.</summary>
+    [RelayCommand]
+    private Task AddAfterAsync()
+    {
+        IReadOnlyList<string> paths = _files.PickLogs();
+        return paths.Count > 0 ? LoadFilesAsync(paths, keepOpen: true, isAfter: true) : Task.CompletedTask;
+    }
+
+    private FlightViewModel? OtherFlight => Flights.FirstOrDefault(flight => flight.IsCompared && !flight.IsMain);
+
+    private bool CanSwapFlights => OtherFlight is not null;
+
+    /// <summary>Exchanges "before" and "after".</summary>
+    [RelayCommand(CanExecute = nameof(CanSwapFlights))]
+    private void SwapFlights()
+    {
+        if (OtherFlight is { } other)
+            CompareWith(other);
+    }
+
+    /// <summary>Makes a flight the main one and compares it only with the one that was selected until now.</summary>
+    private void CompareWith(FlightViewModel after)
+    {
+        FlightViewModel? before = SelectedFlight;
+        _isUpdatingFlights = true;
+        foreach (FlightViewModel flight in Flights)
+            flight.IsCompared = flight == before;
+        _isUpdatingFlights = false;
+        SelectedFlight = after;
     }
 
     [RelayCommand]
@@ -249,8 +314,53 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    [ObservableProperty]
+    public partial bool IsSaving { get; private set; }
+
+    private static readonly string[] ReportPages = ["guide", "step", "tune", "filterfinder", "spectrum", "motors", "propwash", "ranking"];
+
+    /// <summary>Saves the most important pages together as one web page.</summary>
+    [RelayCommand(CanExecute = nameof(HasFlight))]
+    private async Task SaveReportAsync()
+    {
+        if (SelectedFlight is not { } flight || _files.PickSaveHtml($"{Path.GetFileNameWithoutExtension(flight.Log.SourceName)}-{flight.Log.FlightNumber}-overshoot.html") is not { } path)
+            return;
+        ToolViewModel[] tools = [.. ReportPages.Select(id => Tools.First(tool => tool.Id == id))];
+        await SaveAsync(path, () => File.WriteAllText(path, ReportWriter.Create(flight.Log, [.. tools.Select(tool => (tool.Title, tool.CalculateNow(CancellationToken.None)))])));
+    }
+
+    /// <summary>Saves the flight, or only the selected part, as a table for other programs.</summary>
+    [RelayCommand(CanExecute = nameof(HasFlight))]
+    private async Task SaveCsvAsync()
+    {
+        if (SelectedFlight is not { } flight || _files.PickSaveCsv($"{Path.GetFileNameWithoutExtension(flight.Log.SourceName)}-{flight.Log.FlightNumber}.csv") is not { } path)
+            return;
+        await SaveAsync(path, () =>
+        {
+            using StreamWriter file = File.CreateText(path);
+            CsvExport.Write(file, flight.Log, flight.Range);
+        });
+    }
+
+    private async Task SaveAsync(string path, Action save)
+    {
+        IsSaving = true;
+        try
+        {
+            await Task.Run(save);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ErrorText = L.Format("error_cannot_write", Path.GetFileName(path), e.Message);
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+
     /// <summary>Opens files from the menu, from drag and drop or from the command line.</summary>
-    public Task LoadFilesAsync(IReadOnlyList<string> paths, bool keepOpen = false) => LoadAsync((progress, cancel) =>
+    public Task LoadFilesAsync(IReadOnlyList<string> paths, bool keepOpen = false, bool isAfter = false) => LoadAsync((progress, cancel) =>
     {
         var flights = new List<FlightLog>();
         var errors = new List<string>();
@@ -273,12 +383,12 @@ public sealed partial class MainViewModel : ObservableObject
             }
         }
         return new LoadResult(flights, errors);
-    }, keepOpen);
+    }, keepOpen, isAfter);
 
     private sealed record LoadResult(IReadOnlyList<FlightLog> Flights, IReadOnlyList<string> Errors);
 
     /// <summary>Runs the reading in the background, so the window never freezes.</summary>
-    private async Task LoadAsync(Func<IProgress<double>, CancellationToken, LoadResult> read, bool keepOpen = false)
+    private async Task LoadAsync(Func<IProgress<double>, CancellationToken, LoadResult> read, bool keepOpen = false, bool isAfter = false)
     {
         _loading?.Cancel();
         using var loading = new CancellationTokenSource();
@@ -313,10 +423,14 @@ public sealed partial class MainViewModel : ObservableObject
                     Flights.Add(flight);
                 }
                 NameFlights();
-                if (isAdding)
-                    added[0].IsCompared = true;
+                // One file often contains several flights. Very short ones are usually only arming tests.
+                FlightViewModel longest = added.MaxBy(flight => flight.Log.Duration)!;
+                if (isAdding && isAfter)
+                    CompareWith(longest);
+                else if (isAdding)
+                    longest.IsCompared = true;
                 else
-                    SelectedFlight = Flights[0];
+                    SelectedFlight = longest;
             }
             if (result.Errors.Count > 0)
                 ErrorText = string.Join(Environment.NewLine, result.Errors);
@@ -370,6 +484,19 @@ public sealed partial class MainViewModel : ObservableObject
             chart.FitVisibleRange = value;
     }
 
+    partial void OnShowAllPagesChanged(bool value)
+    {
+        if (value)
+            _settings.ToolOptions[AllPagesKey] = "1";
+        else
+            _settings.ToolOptions.Remove(AllPagesKey);
+        _settings.TrySave();
+        // The list on the screen loses its selection when its entries are replaced.
+        PageViewModel page = SelectedPage ?? Guide;
+        OnPropertyChanged(nameof(VisiblePages));
+        SelectedPage = VisiblePages.Contains(page) ? page : Guide;
+    }
+
     partial void OnSelectedPageChanged(PageViewModel value)
     {
         foreach (ToolViewModel tool in Tools ?? [])
@@ -421,8 +548,12 @@ public sealed partial class MainViewModel : ObservableObject
             .. Flights.Where(flight => flight.IsMain || flight.IsCompared).OrderByDescending(flight => flight.IsMain)
                 .Select(flight => new ToolInput(flight.Log, flight.Range, flight.ShortName, flight.Color!))
         ];
+        Tools.OfType<RankingTool>().Single().AllFlights = [.. Flights.Select(flight => new ToolInput(flight.Log, flight.Range, flight.ShortName, flight.Color ?? ""))];
         foreach (ToolViewModel tool in Tools)
             tool.SetFlights(inputs);
+        SaveReportCommand.NotifyCanExecuteChanged();
+        SaveCsvCommand.NotifyCanExecuteChanged();
+        SwapFlightsCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>Short names: "Flight 2" is enough within one file, otherwise the file name is needed too.</summary>
@@ -513,7 +644,28 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <param name="step">1 = next page, -1 = previous page.</param>
     public void ChangePage(int step) =>
-        SelectedPage = Pages[(Pages.ToList().IndexOf(SelectedPage) + step + Pages.Count) % Pages.Count];
+        SelectedPage = VisiblePages[(VisiblePages.ToList().IndexOf(SelectedPage) + step + VisiblePages.Count) % VisiblePages.Count];
+
+    [RelayCommand]
+    private void OpenPage(string id)
+    {
+        PageViewModel page = Pages.First(page => page.Id == id);
+        if (!VisiblePages.Contains(page))
+            ShowAllPages = true;
+        SelectedPage = page;
+    }
+
+    /// <summary>Shows a moment of the flight in the log viewer.</summary>
+    [RelayCommand]
+    private void OpenMoment(double time)
+    {
+        SelectedPage = LogPage;
+        Viewport.SetRange(Math.Max(0, time - 0.7), time + 1.3);
+        Viewport.MoveCursor(time);
+    }
+
+    [RelayCommand]
+    private void ToggleAllPages() => ShowAllPages = !ShowAllPages;
 
     [RelayCommand]
     private void ShowAxis(Axis axis) => Axis = axis;
@@ -549,6 +701,9 @@ public sealed partial class MainViewModel : ObservableObject
     private void ToggleShortcuts() => ShowShortcuts = !ShowShortcuts;
 
     [RelayCommand]
+    private void ToggleRecording() => ShowRecording = !ShowRecording;
+
+    [RelayCommand]
     private void ToggleFitVisibleRange() => FitVisibleRange = !FitVisibleRange;
 
     /// <summary>Escape closes the topmost thing first.</summary>
@@ -557,6 +712,8 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (ShowShortcuts)
             ShowShortcuts = false;
+        else if (ShowRecording)
+            ShowRecording = false;
         else if (IsLoading)
             CancelLoading();
         else if (HasError)

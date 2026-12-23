@@ -85,6 +85,17 @@ public sealed record FilterSettings
         };
     }
 
+    /// <summary>Reads the low-passes of the D-term, which run after the gyro filters.</summary>
+    public static FilterSettings DTermFromLog(LogSettings log) => FromLog(log) with
+    {
+        LowPass1 = TypeOf(log, "dterm_lpf1_type", "dterm_filter_type", "dterm_lowpass_type"),
+        LowPass1Hz = FirstPositive(log, "dterm_lpf1_dyn_hz", "dterm_lpf1_static_hz", "dterm_lowpass_dyn_hz", "dterm_lowpass_hz", "dterm_lpf_hz"),
+        LowPass2 = TypeOf(log, "dterm_lpf2_type", "dterm_lowpass2_type", "dterm_filter2_type"),
+        LowPass2Hz = FirstPositive(log, "dterm_lpf2_static_hz", "dterm_lowpass2_hz"),
+        RpmHarmonics = 0,
+        NotchHz = 0,
+    };
+
     private static LowPassType TypeOf(LogSettings log, params string[] keys)
     {
         foreach (string key in keys)

@@ -5,6 +5,7 @@ using Overshoot.App.Localization;
 using Overshoot.App.Services;
 using Overshoot.App.Tools;
 using Overshoot.App.ViewModels;
+using Overshoot.Core.Guide;
 using Overshoot.Core.Hints;
 using Overshoot.Core.Logs;
 
@@ -78,6 +79,26 @@ public partial class LocalizationTests
         Assert.All(Enum.GetNames<FlightEventKind>(), name => Assert.Contains($"event_{name}", English.Keys));
         Assert.All(Enum.GetNames<Confidence>(), name => Assert.Contains($"confidence_{name}", English.Keys));
         Assert.All(Enum.GetNames<HintCode>(), name => Assert.Contains($"hint_{name}_evidence", English.Keys));
+    }
+
+    [Fact]
+    public void Every_text_of_the_guide_exists()
+    {
+        string[] keys =
+        [
+            .. Enum.GetNames<StepKind>().Select(name => $"step_{name}"),
+            .. from kind in (StepKind[])[StepKind.RecordAgain, StepKind.GoBack, StepKind.CoolMotors, StepKind.Done] from part in (string[])["title", "why", "do"] select $"step_{kind}_{part}",
+            .. Enum.GetNames<Verdict>().SelectMany(name => (string[])[$"verdict_{name}", $"verdict_{name}_text"]),
+            .. Enum.GetNames<Measure>().Select(name => $"measure_{name}"), .. Enum.GetNames<Change>().Select(name => $"change_{name}"),
+            .. Enum.GetNames<CheckCode>().SelectMany(name => (string[])[$"check_{name}", $"check_{name}_bad"]),
+            .. Enum.GetNames<CheckCode>().Where(name => name != nameof(CheckCode.Gaps)).Select(name => $"check_{name}_good"),
+            .. Enum.GetValues<HintCode>().Where(code => code != HintCode.NothingFound && !TuningGuide.IsMissing(code)).Select(code => $"feel_{code}"),
+            "area_Recording", "area_Recording_Good", "area_Recording_Attention", "area_Motors", "area_Motors_Good", "area_Motors_Unknown",
+            "area_Vibration", "area_Vibration_Good", "area_Vibration_Unknown", "area_Response_Good", "area_Response_Unknown",
+            "guide_OvershootLowerP_unknown", "guide_SlowRaiseP_unknown", "guide_SettlesTooLowRaiseI_unknown",
+            .. WordsTool.Words.SelectMany(word => (string[])[$"word_{word}", $"word_{word}_text"]),
+        ];
+        Assert.All(keys, key => Assert.Contains(key, English.Keys));
     }
 
     [Fact]

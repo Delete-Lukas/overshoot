@@ -1,6 +1,11 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Documents;
+using Table = Overshoot.App.Tools.Table;
+using TableRow = Overshoot.App.Tools.TableRow;
 using System.Windows.Media;
+using Overshoot.App.Localization;
 using Overshoot.App.Tools;
 
 namespace Overshoot.App.Controls;
@@ -41,6 +46,14 @@ public sealed class TableView : Grid
             for (int column = 0; column < data.Cells.Count; column++)
             {
                 TextBlock text = Add(data.Cells[column], row + 1, column, "Value");
+                if (column == 0 && data.Time is { } time)
+                {
+                    // Works like a link: with the mouse, and with Tab and Enter.
+                    var link = new Hyperlink(new Run(data.Cells[0])) { Foreground = (Brush)FindResource("AccentBrush"), ToolTip = Loc.Instance["open_moment"], CommandParameter = time };
+                    link.SetBinding(Hyperlink.CommandProperty, new Binding("DataContext.OpenMomentCommand") { RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor, typeof(Window), 1) });
+                    text.Inlines.Clear();
+                    text.Inlines.Add(link);
+                }
                 if (column == 0 && data.Color is { } color)
                 {
                     text.Margin = new Thickness(18, 2, 24, 2);

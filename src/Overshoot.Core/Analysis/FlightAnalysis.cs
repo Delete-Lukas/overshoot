@@ -22,6 +22,11 @@ public sealed class FlightAnalysis
     /// <summary>Share of the time in which at least one motor runs at its limit, or null if unknown.</summary>
     public double? MotorLimitShare { get; init; }
 
+    /// <summary>Null if the log has no motor values.</summary>
+    public MotorReport? Motors { get; init; }
+
+    public PropwashReport? Propwash { get; init; }
+
     public static FlightAnalysis Calculate(FlightLog log, (double Start, double End)? range = null, CancellationToken cancel = default)
     {
         Axis[] axes = Enum.GetValues<Axis>();
@@ -39,7 +44,11 @@ public sealed class FlightAnalysis
                 SpectrumOf(Signal.GyroUnfiltered), SpectrumOf(Signal.Gyro), SpectrumOf(Signal.D));
         });
 
-        return new FlightAnalysis { Log = log, Range = range, Steps = steps, Noise = noise, MotorLimitShare = MotorLimit(log, range) };
+        return new FlightAnalysis
+        {
+            Log = log, Range = range, Steps = steps, Noise = noise, MotorLimitShare = MotorLimit(log, range),
+            Motors = MotorCheck.Calculate(log, range, cancel), Propwash = Analysis.Propwash.Calculate(log, range, cancel),
+        };
     }
 
     private static double? MotorLimit(FlightLog log, (double Start, double End)? range)

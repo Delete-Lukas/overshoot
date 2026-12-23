@@ -174,6 +174,7 @@ public sealed class SlidersTool(AppSettings settings) : ToolViewModel("sliders",
             Table = new Table([L["info_axis"], "P", "I", "D", log.Get("d_max") is not null && log.Get("d_min") is null ? "D max" : "D min", "F"],
                 [.. before.Zip(after, (b, a) => new TableRow([Name(b.Axis), Pair(b.P, a.P), Pair(b.I, a.I), Pair(b.D, a.D), Pair(b.D2, a.D2), Pair(b.F, a.F)], null, a != b))]),
             Commands = PidSliders.ToCommands(after, log),
+            CanCopy = !flights[0].Log.IsSynthetic,
             Notes = [L["sliders_note"], L["hints_motor_temperature"]],
         };
     }

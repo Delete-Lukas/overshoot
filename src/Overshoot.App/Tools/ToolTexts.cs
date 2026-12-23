@@ -15,6 +15,9 @@ internal static class ToolTexts
 
     public static string Name(Signal signal) => L[$"choice_{signal}"];
 
+    /// <summary>Starts with a capital letter, for table headers.</summary>
+    public static string Capital(string text) => text.Length == 0 ? text : char.ToUpper(text[0], L.Culture) + text[1..];
+
     public static string Missing(string fields) => L.Format("missing_fields", fields);
 
     /// <summary>A number, or a dash if it is unknown.</summary>

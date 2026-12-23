@@ -72,7 +72,7 @@ public partial class PlotCard : UserControl
         plot.Axes.Right.MinimumSize = model.Map is null ? 24 : 4;
         plot.HideLegend();
         string xUnit = model.XUnit.Length > 0 ? " " + model.XUnit : "";
-        plot.Axes.Bottom.TickGenerator = new ScottPlot.TickGenerators.NumericAutomatic { LabelFormatter = x => $"{x:0.###}{xUnit}" };
+        plot.Axes.Bottom.TickGenerator = new ScottPlot.TickGenerators.NumericAutomatic { LabelFormatter = x => $"{x:0.###}{xUnit}", IntegerTicksOnly = model.IsCount };
         if (model.YUnit.Length > 0)
         {
             plot.Axes.Left.Label.Text = model.YUnit;
@@ -108,6 +108,8 @@ public partial class PlotCard : UserControl
         {
             Scatter drawn = plot.Add.ScatterLine(line.X, line.Y, Color.FromHex(line.Color));
             drawn.LineWidth = model.Map is null ? 1.6f : 0.8f; // on a map the colours are more important
+            if (model.IsCount)
+                drawn.MarkerSize = 8;
             if (line.Dashed)
                 drawn.LinePattern = LinePattern.Dotted;
         }

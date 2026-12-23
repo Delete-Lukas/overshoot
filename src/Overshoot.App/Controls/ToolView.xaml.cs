@@ -65,11 +65,40 @@ public partial class ToolView : UserControl
         CommandBox.Visibility = Visible(result.Commands.Length > 0);
         SplitRow.Height = new GridLength(hasPlots && hasTable ? 6 : 0);
         PlotRow.Height = hasPlots ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-        TableRow.Height = !hasTable ? new GridLength(0) : hasPlots || result.Commands.Length > 0 ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
+        TableRow.Height = !hasTable ? new GridLength(0) : hasPlots ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
         TableBox.MaxHeight = hasPlots ? 210 : double.PositiveInfinity;
-        CommandBox.Margin = new Thickness(0, hasPlots ? 0 : 30 + 22 * (result.Table?.Rows.Count ?? 0) + 24, 0, 0); // below the table
-        CommandBox.VerticalAlignment = VerticalAlignment.Top;
         TableBox.VerticalAlignment = hasPlots ? VerticalAlignment.Stretch : VerticalAlignment.Top;
+        UpdateHeight();
+    }
+
+    private void OnSizeChanged(object sender, SizeChangedEventArgs e) => UpdateHeight();
+
+    /// <summary>The page fills the window. If the window is too small for readable charts, the page gets longer and can be scrolled.</summary>
+    private void UpdateHeight()
+    {
+        if (_tool?.Result is not { } result)
+            return;
+        double content = 0;
+        if (result.Plots.Count > 0)
+            content = 150 * (_expanded is null ? Math.Ceiling(result.Plots.Count / (double)Math.Max(1, result.Columns)) : 1);
+        if (result.Table is { } table)
+            content += Math.Min(210, 50 + 20 * table.Rows.Count);
+        // Each command box: title, button and up to seven lines without scrolling.
+        double boxes = result.Commands.Length == 0 ? 0 : result.HasUndo ? 2 : 1;
+        // In a narrow window the commands go below, because the charts need the width.
+        bool isNarrow = Scroller.ActualWidth < 760;
+        Grid.SetColumn(CommandBox, isNarrow ? 0 : 1);
+        Grid.SetRow(CommandBox, isNarrow ? 3 : 0);
+        Grid.SetRowSpan(CommandBox, isNarrow ? 1 : 3);
+        CommandBox.Margin = isNarrow ? new Thickness(0, 6, 0, 0) : new Thickness(6, 0, 0, 0);
+        CommandStack.Orientation = isNarrow ? Orientation.Horizontal : Orientation.Vertical;
+        UndoBox.Margin = isNarrow ? new Thickness(14, 0, 0, 0) : new Thickness(0, 14, 0, 0);
+        content = isNarrow ? content + (boxes > 0 ? 230 : 0) : Math.Max(content, 220 * boxes);
+        content = Math.Max(content, result.Cards.Count > 0 ? 200 : 0);
+        double height = Math.Max(Scroller.ActualHeight, Header.ActualHeight + content);
+        Page.Height = height;
+        if (boxes > 0)
+            CommandText.MaxHeight = UndoText.MaxHeight = isNarrow ? 130 : Math.Max(120, (height - Header.ActualHeight) / boxes - 85);
     }
 
     private static Visibility Visible(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
@@ -81,6 +110,7 @@ public partial class ToolView : UserControl
         foreach (PlotCard card in Plots.Children)
             card.Visibility = Visible(_expanded is null || ((PlotModel)card.DataContext).Title == _expanded);
         Plots.Columns = _expanded is null ? result.Columns : 1;
+        UpdateHeight();
     }
 
     private void OnExpand(object sender, RoutedEventArgs e)
@@ -97,4 +127,6 @@ public partial class ToolView : UserControl
     }
 
     private void OnCopyCommands(object sender, RoutedEventArgs e) => MainWindow.TryCopy(() => Clipboard.SetText(_tool!.Result.Commands));
+
+    private void OnCopyUndo(object sender, RoutedEventArgs e) => MainWindow.TryCopy(() => Clipboard.SetText(_tool!.Result.Undo));
 }

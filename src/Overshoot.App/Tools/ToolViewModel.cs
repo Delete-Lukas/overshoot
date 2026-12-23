@@ -67,6 +67,9 @@ public abstract partial class ToolViewModel : PageViewModel
     /// <summary>Called when another flight becomes the main one, for example to take over its settings.</summary>
     protected virtual void OnMainFlightChanged(FlightLog log) { }
 
+    /// <summary>The result with the current options, also for a page that is not open. Used for the report.</summary>
+    public ToolResult CalculateNow(CancellationToken cancel) => _flights.Count == 0 ? ToolResult.Empty : Calculate(_flights, cancel);
+
     public void SetFlights(IReadOnlyList<ToolInput> flights)
     {
         bool isNew = flights.Count > 0 && (_flights.Count == 0 || flights[0].Log != _flights[0].Log);

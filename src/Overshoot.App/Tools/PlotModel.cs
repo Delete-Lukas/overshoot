@@ -1,3 +1,7 @@
+using Overshoot.App.Localization;
+using Overshoot.Core.Guide;
+using Overshoot.Core.Logs;
+
 namespace Overshoot.App.Tools;
 
 /// <summary>The colours of the charts. They stay distinguishable on the dark background, also for colour-blind people.</summary>
@@ -32,6 +36,9 @@ public sealed record PlotModel(string Title, string XUnit, string YUnit)
     public (double From, double To)? XRange { get; init; }
     public (double From, double To)? YRange { get; init; }
 
+    /// <summary>The horizontal axis counts things. So it has only whole numbers, and every value gets a dot.</summary>
+    public bool IsCount { get; init; }
+
     /// <summary>Why the chart is empty or incomplete.</summary>
     public string Message { get; init; } = "";
 
@@ -40,15 +47,32 @@ public sealed record PlotModel(string Title, string XUnit, string YUnit)
 
 /// <param name="Color">Small coloured mark in front of the first cell, or null.</param>
 /// <param name="IsHighlighted">For rows that need attention, for example different settings.</param>
-public sealed record TableRow(IReadOnlyList<string> Cells, string? Color = null, bool IsHighlighted = false);
+public sealed record TableRow(IReadOnlyList<string> Cells, string? Color = null, bool IsHighlighted = false)
+{
+    /// <summary>A moment in the flight, in seconds. A click opens it in the log viewer.</summary>
+    public double? Time { get; init; }
+}
 
 public sealed record Table(IReadOnlyList<string> Headers, IReadOnlyList<TableRow> Rows);
 
-/// <summary>A tuning hint, ready to be shown.</summary>
-public sealed record Card(string Title, string Confidence, string Evidence, string Change)
+/// <param name="Label">Small heading, or empty.</param>
+public sealed record CardPart(string Label, string Text)
 {
-    public bool HasConfidence => Confidence.Length > 0;
-    public bool HasChange => Change.Length > 0;
+    public bool HasLabel => Label.Length > 0;
+}
+
+/// <summary>A box with text, for example a tuning hint.</summary>
+/// <param name="Badge">Short remark in the corner, or empty.</param>
+public sealed record Card(string Title, string Badge, IReadOnlyList<CardPart> Parts)
+{
+    public bool HasBadge => Badge.Length > 0;
+
+    /// <summary>A page that shows more about it, or null.</summary>
+    public string? PageId { get; init; }
+
+    public bool HasPage => PageId is not null;
+
+    public string PageText => PageId is null ? "" : Loc.Instance.Format("open_page", Loc.Instance[$"page_{PageId}"]);
 }
 
 /// <summary>What a tool found out.</summary>
@@ -65,9 +89,26 @@ public sealed record ToolResult
 
     public IReadOnlyList<Card> Cards { get; init; } = [];
 
+    /// <summary>Only the page "Tuning guide" has this.</summary>
+    public GuideModel? Guide { get; init; }
+
     /// <summary>Explanations and warnings above the charts.</summary>
     public IReadOnlyList<string> Notes { get; init; } = [];
 
     /// <summary>Text to copy, for example commands for Betaflight.</summary>
     public string Commands { get; init; } = "";
+
+    /// <summary>Commands that take the change back, or empty.</summary>
+    public string Undo { get; init; } = "";
+
+    public bool HasUndo => Undo.Length > 0;
+
+    /// <summary>Commands from the demo must never end up on a real quad.</summary>
+    public bool CanCopy { get; init; } = true;
+
+    public ToolResult With(PidChange? change, FlightLog log) => change is null ? this : this with
+    {
+        Commands = change.Commands, Undo = change.Undo, CanCopy = !log.IsSynthetic,
+        Notes = log.IsSynthetic ? [.. Notes, Loc.Instance["guide_demo_commands"]] : Notes,
+    };
 }

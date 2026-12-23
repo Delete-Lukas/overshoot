@@ -16,6 +16,7 @@
         <KeyBinding Key="O" Modifiers="Ctrl" Command="{Binding OpenCommand}" />
         <KeyBinding Key="O" Modifiers="Ctrl+Shift" Command="{Binding AddCommand}" />
         <KeyBinding Key="D" Modifiers="Ctrl" Command="{Binding OpenDemoCommand}" />
+        <KeyBinding Key="R" Modifiers="Ctrl" Command="{Binding SaveReportCommand}" />
         <KeyBinding Key="F1" Command="{Binding ToggleShortcutsCommand}" />
         <KeyBinding Key="Escape" Command="{Binding EscapeCommand}" />
     </Window.InputBindings>
@@ -28,6 +29,8 @@
                 <MenuItem Header="{loc:T open_demo}" Command="{Binding OpenDemoCommand}" InputGestureText="Ctrl+D" />
                 <MenuItem Header="{loc:T save_demo}" Command="{Binding SaveDemoCommand}" />
                 <Separator />
+                <MenuItem Header="{loc:T save_report}" Command="{Binding SaveReportCommand}" InputGestureText="Ctrl+R" />
+                <MenuItem Header="{loc:T save_csv}" Command="{Binding SaveCsvCommand}" />
                 <MenuItem Header="{loc:T save_picture}" Click="OnSavePicture" IsEnabled="{Binding HasFlight}" InputGestureText="Ctrl+S" />
                 <MenuItem Header="{loc:T copy_picture}" Click="OnCopyPicture" IsEnabled="{Binding HasFlight}" InputGestureText="Ctrl+C" />
                 <Separator />
@@ -40,6 +43,7 @@
                 <MenuItem Header="{loc:T zoom_selection}" Command="{Binding ZoomToSelectionCommand}" InputGestureText="Z" />
                 <MenuItem Header="{loc:T clear_selection}" Command="{Binding ClearSelectionCommand}" InputGestureText="Esc" />
                 <Separator />
+                <MenuItem Header="{loc:T all_pages}" IsCheckable="True" IsChecked="{Binding ShowAllPages}" />
                 <MenuItem Header="{loc:T fit_visible}" IsCheckable="True" IsChecked="{Binding FitVisibleRange}" InputGestureText="H" />
             </MenuItem>
             <MenuItem Header="{loc:T menu_language}">
@@ -48,6 +52,7 @@
                 <MenuItem Header="Français" Tag="fr" Click="OnLanguage" IsChecked="{Binding Language, Mode=OneWay, Converter={StaticResource IsEqual}, ConverterParameter=fr}" />
             </MenuItem>
             <MenuItem Header="{loc:T menu_help}">
+                <MenuItem Header="{loc:T record_open}" Command="{Binding ToggleRecordingCommand}" />
                 <MenuItem Header="{loc:T shortcuts}" Command="{Binding ToggleShortcutsCommand}" InputGestureText="F1" />
                 <MenuItem Header="{loc:T licenses}" Click="OnLicenses" />
             </MenuItem>
@@ -232,7 +237,9 @@
 
                 <DockPanel Grid.Column="2">
                     <!-- The pages -->
-                    <ListBox DockPanel.Dock="Top" ItemsSource="{Binding Pages}" SelectedItem="{Binding SelectedPage}" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,8"
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <Button DockPanel.Dock="Right" Content="{Binding PagesButtonText}" Command="{Binding ToggleAllPagesCommand}" ToolTip="{loc:T all_pages_tip}" FontSize="12" Padding="10,4" VerticalAlignment="Top" />
+                    <ListBox ItemsSource="{Binding VisiblePages}" SelectedItem="{Binding SelectedPage}" Background="Transparent" BorderThickness="0" Padding="0"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{loc:T pages}">
                         <ListBox.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -264,8 +271,10 @@
                             </Style>
                         </ListBox.ItemContainerStyle>
                     </ListBox>
+                    </DockPanel>
 
                     <Grid>
+                    <controls:GuideView x:Name="Guide" DataContext="{Binding Guide}" Visibility="{Binding DataContext.IsGuidePage, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ShowIf}}" />
                     <controls:ToolView x:Name="Tool" DataContext="{Binding SelectedTool}" Visibility="{Binding DataContext.IsToolPage, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ShowIf}}" />
                     <controls:ReplayView x:Name="Replay" DataContext="{Binding Replay}" Visibility="{Binding DataContext.IsReplayPage, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ShowIf}}" />
                     <DockPanel Visibility="{Binding IsLogPage, Converter={StaticResource ShowIf}}">
@@ -326,6 +335,7 @@
                         <Button Content="{loc:T open_demo}" Command="{Binding OpenDemoCommand}" Padding="18,8" />
                     </StackPanel>
                     <TextBlock Text="{loc:T welcome_raw}" Style="{StaticResource Muted}" TextAlignment="Center" />
+                    <Button Content="{loc:T record_open}" Command="{Binding ToggleRecordingCommand}" HorizontalAlignment="Center" Margin="0,20,0,0" />
                 </StackPanel>
             </Border>
 
@@ -336,6 +346,39 @@
                     <ProgressBar Value="{Binding LoadingProgress, Mode=OneWay}" Maximum="1" Margin="0,14" Height="4" />
                     <Button Content="{loc:T cancel}" Command="{Binding CancelLoadingCommand}" HorizontalAlignment="Center" />
                 </StackPanel>
+            </Border>
+
+            <!-- How to record a useful log -->
+            <Border Visibility="{Binding ShowRecording, Converter={StaticResource ShowIf}}" Background="#C00E1013">
+                <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="10"
+                        Padding="24,20" MaxWidth="720" Margin="20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="{loc:T record_title}" Style="{StaticResource PanelTitle}" FontSize="18" />
+                        <Button DockPanel.Dock="Bottom" Content="{loc:T close}" Command="{Binding ToggleRecordingCommand}" HorizontalAlignment="Right" Margin="0,12,0,0" />
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <StackPanel.Resources>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Value}">
+                                        <Setter Property="FontSize" Value="13" />
+                                        <Setter Property="LineHeight" Value="20" />
+                                    </Style>
+                                    <Style x:Key="Step" TargetType="TextBlock" BasedOn="{StaticResource PanelTitle}">
+                                        <Setter Property="Margin" Value="0,12,0,2" />
+                                        <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                                    </Style>
+                                </StackPanel.Resources>
+                                <TextBlock Text="{loc:T record_setup}" Style="{StaticResource Step}" />
+                                <TextBlock Text="{loc:T record_setup_text}" />
+                                <TextBlock Text="{loc:T record_quad}" Style="{StaticResource Step}" />
+                                <TextBlock Text="{loc:T record_quad_text}" />
+                                <TextBlock Text="{loc:T record_fly}" Style="{StaticResource Step}" />
+                                <TextBlock Text="{loc:T record_fly_text}" />
+                                <TextBlock Text="{loc:T record_land}" Style="{StaticResource Step}" />
+                                <TextBlock Text="{loc:T record_land_text}" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
             </Border>
 
             <!-- F1 -->

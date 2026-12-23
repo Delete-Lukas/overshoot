@@ -42,7 +42,7 @@ public partial class MainWindow : Window
 
     private BitmapSource RenderPage()
     {
-        FrameworkElement page = _viewModel.IsLogPage ? LogCharts : _viewModel.IsReplayPage ? Replay : Tool.Picture;
+        FrameworkElement page = _viewModel.IsLogPage ? LogCharts : _viewModel.IsReplayPage ? Replay : _viewModel.IsGuidePage ? Guide.Picture : Tool.Picture;
         string flight = _viewModel.SelectedFlight?.Label ?? "";
         string warning = _viewModel.IsSynthetic ? $"{Loc.Instance["synthetic_short"]} · " : "";
         return ImageExport.Render(page, $"{warning}{_viewModel.SelectedPage.Title} · {flight} · Overshoot");
@@ -179,7 +179,7 @@ public partial class MainWindow : Window
         (string Keys, string TextKey)[] rows =
         [
             ("=Ctrl+O", "open_log"), ("=Ctrl+Shift+O", "add_log"), ("=Ctrl+D", "open_demo"), ("=Ctrl+Tab", "help_pages"),
-            ("=Ctrl+S", "save_picture"), ("=Ctrl+C", "copy_picture"), ("=1  2  3", "help_axis"),
+            ("=Ctrl+R", "save_report"), ("=Ctrl+S", "save_picture"), ("=Ctrl+C", "copy_picture"), ("=1  2  3", "help_axis"),
             ("key_wheel", "help_zoom"), ("=+  −", "help_zoom"), ("key_drag", "help_pan"), ("=←  →", "help_pan"),
             ("key_double_click", "show_all"), ("=Home", "show_all"), ("key_shift_drag", "help_select"),
             ("=Z", "zoom_selection"), ("key_space", "help_play"), ("=H", "fit_visible"), ("=Esc", "help_escape"), ("=F1", "shortcuts"),

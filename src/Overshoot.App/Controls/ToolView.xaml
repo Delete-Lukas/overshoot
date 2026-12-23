@@ -19,6 +19,9 @@
                 <ComboBox ItemsSource="{Binding Choices}" SelectedIndex="{Binding Index}" MinWidth="110" FontSize="12" AutomationProperties.Name="{Binding Label}" />
             </StackPanel>
         </DataTemplate>
+        <DataTemplate DataType="{x:Type tools:ButtonsOption}">
+            <ListBox ItemsSource="{Binding Choices}" SelectedIndex="{Binding Index}" Style="{StaticResource Buttons}" Margin="0,0,16,4" AutomationProperties.Name="{Binding Label}" />
+        </DataTemplate>
         <DataTemplate DataType="{x:Type tools:NumberOption}">
             <StackPanel Orientation="Horizontal" Margin="0,0,16,6">
                 <TextBlock Text="{Binding Label}" Style="{StaticResource OptionLabel}" />
@@ -36,10 +39,17 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <DockPanel>
-        <DockPanel DockPanel.Dock="Top">
+    <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False" SizeChanged="OnSizeChanged">
+    <DockPanel x:Name="Page" VerticalAlignment="Top">
+        <StackPanel x:Name="Header" DockPanel.Dock="Top" SizeChanged="OnSizeChanged">
+        <DockPanel>
             <Button DockPanel.Dock="Right" Content="{loc:T reset}" Command="{Binding ResetCommand}" VerticalAlignment="Top" FontSize="12" x:Name="ResetButton" />
             <ItemsControl ItemsSource="{Binding Options}" Focusable="False">
+                <ItemsControl.ItemContainerStyle>
+                    <Style TargetType="ContentPresenter">
+                        <Setter Property="Visibility" Value="{Binding IsVisible, Converter={StaticResource ShowIf}}" />
+                    </Style>
+                </ItemsControl.ItemContainerStyle>
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <WrapPanel />
@@ -47,8 +57,8 @@
                 </ItemsControl.ItemsPanel>
             </ItemsControl>
         </DockPanel>
-        <TextBlock DockPanel.Dock="Top" Text="{Binding Help}" Style="{StaticResource Muted}" Margin="2,0,0,8" />
-        <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Result.Notes}" Focusable="False">
+        <TextBlock Text="{Binding Help}" Style="{StaticResource Muted}" Margin="2,0,0,8" />
+        <ItemsControl ItemsSource="{Binding Result.Notes}" Focusable="False">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
                     <DockPanel Margin="2,0,0,6">
@@ -58,14 +68,20 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
+        </StackPanel>
 
         <Grid>
             <!-- This part is saved as a picture. -->
             <Grid x:Name="Figure">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
                     <RowDefinition x:Name="PlotRow" Height="*" />
                     <RowDefinition x:Name="SplitRow" Height="6" />
                     <RowDefinition x:Name="TableRow" Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <UniformGrid x:Name="Plots" />
                 <GridSplitter x:Name="Split" Grid.Row="1" Style="{StaticResource Splitter}" ResizeBehavior="PreviousAndNext" />
@@ -74,6 +90,23 @@
                         <controls:TableView Table="{Binding Result.Table}" Margin="10,8" />
                     </ScrollViewer>
                 </Border>
+                    <Border x:Name="CommandBox" Grid.Column="1" Grid.RowSpan="3" Padding="14,8" Margin="6,0,0,0" VerticalAlignment="Top"
+                            Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="6">
+                        <StackPanel x:Name="CommandStack">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Top" Text="{loc:T sliders_commands}" Style="{StaticResource PanelTitle}" />
+                                <Button DockPanel.Dock="Bottom" Content="{loc:T copy_text}" Click="OnCopyCommands" IsEnabled="{Binding Result.CanCopy}" HorizontalAlignment="Left" Margin="0,6,0,0" />
+                                <TextBox x:Name="CommandText" Text="{Binding Result.Commands, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas" FontSize="12" Width="250"
+                                         AcceptsReturn="True" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{loc:T sliders_commands}" />
+                            </DockPanel>
+                            <DockPanel x:Name="UndoBox" Visibility="{Binding Result.HasUndo, Converter={StaticResource ShowIf}}">
+                                <TextBlock DockPanel.Dock="Top" Text="{loc:T commands_undo}" Style="{StaticResource PanelTitle}" />
+                                <Button DockPanel.Dock="Bottom" Content="{loc:T copy_text}" Click="OnCopyUndo" IsEnabled="{Binding Result.CanCopy}" HorizontalAlignment="Left" Margin="0,6,0,0" />
+                                <TextBox x:Name="UndoText" Text="{Binding Result.Undo, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas" FontSize="12" Width="250"
+                                         AcceptsReturn="True" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{loc:T commands_undo}" />
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
             </Grid>
 
             <ScrollViewer x:Name="CardBox" VerticalScrollBarVisibility="Auto" Focusable="False">
@@ -84,17 +117,23 @@
                                 <StackPanel>
                                     <DockPanel>
                                         <Border DockPanel.Dock="Right" Background="{StaticResource LineBrush}" CornerRadius="4" Padding="8,2" VerticalAlignment="Top"
-                                                Visibility="{Binding HasConfidence, Converter={StaticResource ShowIf}}">
-                                            <TextBlock Text="{Binding Confidence}" Style="{StaticResource Value}" />
+                                                Visibility="{Binding HasBadge, Converter={StaticResource ShowIf}}">
+                                            <TextBlock Text="{Binding Badge}" Style="{StaticResource Value}" />
                                         </Border>
                                         <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,12,0" />
                                     </DockPanel>
-                                    <TextBlock Text="{loc:T hints_evidence}" Style="{StaticResource Muted}" Margin="0,8,0,0" />
-                                    <TextBlock Text="{Binding Evidence}" Style="{StaticResource Value}" FontSize="13" />
-                                    <StackPanel Visibility="{Binding HasChange, Converter={StaticResource ShowIf}}">
-                                        <TextBlock Text="{loc:T hints_change}" Style="{StaticResource Muted}" Margin="0,8,0,0" />
-                                        <TextBlock Text="{Binding Change}" Style="{StaticResource Value}" FontSize="13" />
-                                    </StackPanel>
+                                    <ItemsControl ItemsSource="{Binding Parts}" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Margin="0,6,0,0">
+                                                    <TextBlock Text="{Binding Label}" Style="{StaticResource Muted}" Visibility="{Binding HasLabel, Converter={StaticResource ShowIf}}" />
+                                                    <TextBlock Text="{Binding Text}" Style="{StaticResource Value}" FontSize="13" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Button Content="{Binding PageText}" Visibility="{Binding HasPage, Converter={StaticResource ShowIf}}" HorizontalAlignment="Left" Margin="0,12,0,0"
+                                            Command="{Binding DataContext.OpenPageCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding PageId}" />
                                 </StackPanel>
                             </Border>
                         </DataTemplate>
@@ -102,17 +141,8 @@
                 </ItemsControl>
             </ScrollViewer>
 
-            <Border x:Name="CommandBox" HorizontalAlignment="Left" VerticalAlignment="Bottom" Padding="14,10"
-                    Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="6">
-                <StackPanel>
-                    <TextBlock Text="{loc:T sliders_commands}" Style="{StaticResource PanelTitle}" />
-                    <TextBox Text="{Binding Result.Commands, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas" FontSize="12" MinWidth="340" MaxHeight="340"
-                             AcceptsReturn="True" VerticalScrollBarVisibility="Auto" />
-                    <Button Content="{loc:T copy_text}" Click="OnCopyCommands" HorizontalAlignment="Left" Margin="0,8,0,0" />
-                </StackPanel>
-            </Border>
-
             <ProgressBar IsIndeterminate="True" Height="3" VerticalAlignment="Top" Visibility="{Binding IsBusy, Converter={StaticResource ShowIf}}" />
         </Grid>
     </DockPanel>
+    </ScrollViewer>
 </UserControl>
