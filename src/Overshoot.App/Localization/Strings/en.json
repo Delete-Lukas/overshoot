@@ -217,7 +217,7 @@
   "delay_response": "Delay setpoint → gyro",
   "motor_harmonic": "Motor ×{0}",
   "dynamic_notch": "Dynamic notch {0}",
-  "map_note": "All maps use the same colours: brighter = stronger. Dark empty areas = no data.",
+  "map_note": "All maps use the same colours: brighter = stronger. Stick movements below 30 Hz can be stronger than the brightest colour. Empty areas = no data.",
   "error_distribution": "how often each error occurs",
   "error_by_setpoint": "error at each turn speed",
   "stat_mean": "Average",
@@ -326,5 +326,6 @@
   "event_Disarmed": "Disarmed",
   "event_AngleMode": "Angle mode",
   "event_HorizonMode": "Horizon mode",
-  "event_ModeChanged": "Mode changed"
+  "event_ModeChanged": "Mode changed",
+  "unit_hz": "Hz"
 }

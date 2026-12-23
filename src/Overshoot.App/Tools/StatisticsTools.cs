@@ -12,6 +12,7 @@ public sealed class ErrorTool(AppSettings settings) : ToolViewModel("error", set
     protected override ToolResult Calculate(IReadOnlyList<ToolInput> flights, CancellationToken cancel)
     {
         double range = ((NumberOption)Options[0]).Value;
+        (double from, double to, int steps) = Distribution.WholeNumberSteps(-range, range, 100);
         var distributions = new List<PlotModel>();
         var bySetpoint = new List<PlotModel>();
         var rows = new List<TableRow>();
@@ -25,7 +26,7 @@ public sealed class ErrorTool(AppSettings settings) : ToolViewModel("error", set
             foreach (ToolInput flight in flights)
             {
                 SignalData data = Signals.Read(flight.Log, Signal.PidError, axis);
-                if (data.Values is null || Distribution.Calculate(flight.Log, data.Values, -range, range, 101, flight.Range) is not { } d)
+                if (data.Values is null || Distribution.Calculate(flight.Log, data.Values, from, to, steps, flight.Range) is not { } d)
                 {
                     missing.Add(Missing(data.Missing));
                     continue;
@@ -92,9 +93,12 @@ public sealed class StatisticsTool(AppSettings settings) : ToolViewModel("statis
                 (double low, double high) = (all.Min(), all.Max());
                 if (high - low < 1e-6)
                     (low, high) = (low - 1, high + 1);
+                int steps = 80;
+                if (all.All(float.IsInteger))
+                    (low, high, steps) = Distribution.WholeNumberSteps(low, high, 100);
                 foreach ((ToolInput flight, SignalData data) in inputs)
                 {
-                    if (data.Values is null || Distribution.Calculate(flight.Log, data.Values, low, high, 80, flight.Range) is not { } d)
+                    if (data.Values is null || Distribution.Calculate(flight.Log, data.Values, low, high, steps, flight.Range) is not { } d)
                         continue;
                     lines.Add(new PlotLine(flight.Name, flight.Color, d.Center, d.Percent));
                     rows.Add(new TableRow([$"{title} · {flight.Name}", Number(d.Mean, "0.0", unit), Number(d.MeanSize, "0.0", unit), Number(d.Percentile95, "0.0", unit), Number(d.Largest, "0.0", unit)], flight.Color));

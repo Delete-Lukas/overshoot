@@ -217,7 +217,7 @@
   "delay_response": "Retard consigne → gyro",
   "motor_harmonic": "Moteur ×{0}",
   "dynamic_notch": "Notch dynamique {0}",
-  "map_note": "Toutes les cartes utilisent les mêmes couleurs : plus clair = plus fort. Zones sombres vides = pas de données.",
+  "map_note": "Toutes les cartes utilisent les mêmes couleurs : plus clair = plus fort. Les mouvements sous 30 Hz peuvent dépasser la couleur la plus claire. Zones vides = pas de données.",
   "error_distribution": "fréquence de chaque erreur",
   "error_by_setpoint": "erreur selon la vitesse",
   "stat_mean": "Moyenne",
@@ -326,5 +326,6 @@
   "event_Disarmed": "Désarmé",
   "event_AngleMode": "Mode Angle",
   "event_HorizonMode": "Mode Horizon",
-  "event_ModeChanged": "Mode changé"
+  "event_ModeChanged": "Mode changé",
+  "unit_hz": "Hz"
 }

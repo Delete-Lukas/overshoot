@@ -45,6 +45,9 @@ public class SyntheticLogTests
         for (int i = 0; i < 4; i++)
             Assert.All(flight.Get(FlightFields.Motor(i))!, value => Assert.InRange(value, 48, 2047));
         Assert.All(FlightFields.ThrottlePercent(flight)!, value => Assert.InRange(value, 0, 100));
+        Assert.All(Overshoot.Core.Analysis.Signals.MotorHz(flight, 0)!, value => Assert.InRange(value, 109, 371));
+        Assert.All(Overshoot.Core.Analysis.Signals.BatteryPercent(flight)!, value => Assert.InRange(value, 0, 101));
+        Assert.True(Overshoot.Core.Replay.AttitudeEstimator.Estimate(flight)!.UsesAccelerometer);
     });
 
     [Fact]

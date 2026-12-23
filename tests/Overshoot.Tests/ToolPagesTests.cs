@@ -110,6 +110,20 @@ public sealed class ToolPagesTests : IDisposable
     }
 
     [Fact]
+    public async Task Every_extra_chart_has_data_or_an_explanation()
+    {
+        await _app.OpenDemoCommand.ExecuteAsync(null);
+        for (int i = 0; i < _app.Extra.Choices.Count; i++)
+        {
+            _app.Extra.Index = i;
+            ChartViewModel chart = _app.Charts[4];
+            Assert.DoesNotContain("[", chart.Unit + chart.Title + chart.MissingText);
+            if (_app.Extra.Value is "PidError" or "PidSum" or "rpm" or "battery")
+                Assert.True(chart.HasData, _app.Extra.Value);
+        }
+    }
+
+    [Fact]
     public void Options_are_remembered()
     {
         ((ToggleOption)_app.Tools[0].Options[3]).Value = false;

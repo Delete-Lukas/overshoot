@@ -71,7 +71,18 @@ public sealed partial class ChartViewModel(string titleKey, string unitKey, stri
 
     public string Title => Loc.Instance[titleKey];
 
-    public string Unit => Loc.Instance[unitKey];
+    public string Unit => Loc.Instance[UnitKey];
+
+    /// <summary>Which text is shown as unit. Set it before <see cref="Show"/>.</summary>
+    public string UnitKey
+    {
+        get;
+        set
+        {
+            field = value;
+            OnPropertyChanged(nameof(Unit));
+        }
+    } = unitKey;
 
     /// <summary>Why the chart is empty.</summary>
     public string MissingText => Loc.Instance[missingKey];

@@ -444,6 +444,13 @@ public sealed partial class MainViewModel : ObservableObject
         string[] colors = [Blue, Orange, Aqua, Yellow];
         SeriesViewModel Calculated(string key, string color, string fields, float[]? values, params object[] names) => new(key, color, fields, log.Time, values, names);
         SeriesViewModel[] Debug(int first) => [.. colors.Select((color, i) => Calculated("series_debug", color, $"debug[{first + i}]", log.Get($"debug[{first + i}]"), first + i))];
+        _extra.UnitKey = Extra.Value switch
+        {
+            nameof(Signal.PidError) or "stickrate" => "unit_deg_per_s",
+            "rpm" => "unit_hz",
+            "battery" => "unit_percent",
+            _ => "unit_raw",
+        };
         _extra.Show(log.Time, Extra.Value switch
         {
             nameof(Signal.PidError) => [Calculated("choice_PidError", Blue, $"{FlightFields.Setpoint(Axis)}, {FlightFields.Gyro(Axis)}", Signals.Read(log, Signal.PidError, Axis).Values)],

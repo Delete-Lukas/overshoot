@@ -66,8 +66,10 @@ public partial class PlotCard : UserControl
         plot.Axes.Color(Color.FromHex("#9AA3AF"));
         plot.Axes.FrameColor(Color.FromHex("#272C34"));
         plot.Grid.MajorLineColor = Color.FromHex("#20252C");
-        plot.Axes.Top.IsVisible = false;
-        plot.Axes.Right.IsVisible = false;
+        // Invisible, but they keep room for the last number of the other two axes.
+        plot.Axes.Top.FrameLineStyle.Width = plot.Axes.Right.FrameLineStyle.Width = 0;
+        plot.Axes.Top.MinimumSize = 10;
+        plot.Axes.Right.MinimumSize = model.Map is null ? 24 : 4;
         plot.HideLegend();
         string xUnit = model.XUnit.Length > 0 ? " " + model.XUnit : "";
         plot.Axes.Bottom.TickGenerator = new ScottPlot.TickGenerators.NumericAutomatic { LabelFormatter = x => $"{x:0.###}{xUnit}" };
@@ -104,7 +106,7 @@ public partial class PlotCard : UserControl
         foreach (PlotLine line in model.Lines)
         {
             Scatter drawn = plot.Add.ScatterLine(line.X, line.Y, Color.FromHex(line.Color));
-            drawn.LineWidth = 1.6f;
+            drawn.LineWidth = model.Map is null ? 1.6f : 0.8f; // on a map the colours are more important
             if (line.Dashed)
                 drawn.LinePattern = LinePattern.Dotted;
         }

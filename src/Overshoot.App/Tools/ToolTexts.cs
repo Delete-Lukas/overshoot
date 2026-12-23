@@ -48,14 +48,28 @@ internal static class ToolTexts
     /// </summary>
     public static PlotModel[] WithSameColors(PlotModel[] plots)
     {
+        // Stick movements (below 30 Hz) are much stronger than vibrations. They would make everything else dark.
+        const double lowestVibration = 30;
         double loudest = double.NegativeInfinity;
         foreach (PlotModel plot in plots)
         {
-            foreach (double value in plot.Map?.Values ?? new double[0, 0])
-                loudest = value > loudest ? value : loudest;
+            if (plot.Map is not { } map)
+                continue;
+            bool frequencyIsUp = plot.YUnit == "Hz";
+            (double from, double to) = frequencyIsUp ? (map.Bottom, map.Top) : (map.Left, map.Right);
+            int rows = map.Values.GetLength(0), columns = map.Values.GetLength(1);
+            for (int row = 0; row < rows; row++)
+            {
+                for (int column = 0; column < columns; column++)
+                {
+                    double part = frequencyIsUp ? (row + 0.5) / rows : (column + 0.5) / columns;
+                    if (from + part * (to - from) >= lowestVibration && map.Values[row, column] > loudest)
+                        loudest = map.Values[row, column];
+                }
+            }
         }
         if (double.IsInfinity(loudest))
             return plots;
-        return [.. plots.Select(plot => plot.Map is { } map ? plot with { Map = map with { Darkest = loudest - 50, Brightest = loudest } } : plot)];
+        return [.. plots.Select(plot => plot.Map is { } map ? plot with { Map = map with { Darkest = loudest - 40, Brightest = loudest } } : plot)];
     }
 }

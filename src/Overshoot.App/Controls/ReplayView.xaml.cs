@@ -40,6 +40,9 @@ public partial class ReplayView : UserControl
                 _replay.IsPlaying = false;
         };
         Horizon.SizeChanged += (_, _) => Draw();
+        // WPF measures the viewing angle sideways. This keeps the whole quad visible in a wide and flat window.
+        View.SizeChanged += (_, _) => ((PerspectiveCamera)View.Camera!).FieldOfView =
+            2 * 180 / Math.PI * Math.Atan(Math.Tan(20 * Math.PI / 180) * Math.Max(1, View.ActualWidth / Math.Max(1, View.ActualHeight)));
         _timer.Tick += (_, _) =>
         {
             double seconds = _clock.Elapsed.TotalSeconds;

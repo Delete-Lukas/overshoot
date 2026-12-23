@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 using System.Text;
 using Overshoot.Core.Logs;
 
@@ -29,6 +30,7 @@ public static class SyntheticLog
     public const int SampleRate = 1000;
     public const double DurationSeconds = 30;
 
+    private const int OneG = 2048, MotorPoles = 14;
     private const double Pgain = 45, Igain = 80, Dgain = 35, Fgain = 100;
 
     /// <summary>Writes both demo flights into one CSV text, one after the other.</summary>
@@ -44,13 +46,13 @@ public static class SyntheticLog
     {
         AppendSettings(text, flight);
         text.Append("\"loopIteration\",\"time\"");
-        foreach (string name in (string[])["axisP", "axisI", "axisD", "axisF", "setpoint", "gyroADC", "gyroUnfilt", "motor"])
+        foreach (string name in (string[])["axisP", "axisI", "axisD", "axisF", "setpoint", "gyroADC", "gyroUnfilt", "motor", "accSmooth", "eRPM"])
         {
-            int count = name is "setpoint" or "motor" ? 4 : 3;
+            int count = name is "setpoint" or "motor" or "eRPM" ? 4 : 3;
             for (int i = 0; i < count; i++)
                 text.Append(CultureInfo.InvariantCulture, $",\"{name}[{i}]\"");
         }
-        text.Append('\n');
+        text.Append(",\"vbatLatest\"\n");
 
         var random = new Random(flight.Seed);
         double[][] sticks = [.. Enumerable.Range(0, 3).Select(axis => CreateStickMoves(random, axis, durationSeconds))];
@@ -67,6 +69,8 @@ public static class SyntheticLog
         var previousFiltered = new double[3];
         var previousStick = new double[3];
         double motorPhase = 0;
+        double volts = 16.8;
+        Quaternion attitude = Quaternion.Identity;
 
         int samples = (int)(durationSeconds * SampleRate);
         for (int n = 0; n < samples; n++)
@@ -74,7 +78,8 @@ public static class SyntheticLog
             double t = n * dt;
             double throttle = Throttle(t, durationSeconds);
             // Motors spin faster with more throttle, so the vibration gets higher too.
-            motorPhase += 2 * Math.PI * (110 + 260 * throttle) * dt;
+            double motorHz = 110 + 260 * throttle;
+            motorPhase += 2 * Math.PI * motorHz * dt;
 
             var p = new double[3];
             var i = new double[3];
@@ -120,7 +125,20 @@ public static class SyntheticLog
             AppendMotor(text, throttle, -roll - pitch + yaw);
             AppendMotor(text, throttle, roll + pitch + yaw);
             AppendMotor(text, throttle, roll - pitch - yaw);
-            text.Append('\n');
+
+            // The accelerometer of this simple quad only feels gravity, so it always shows where "up" is.
+            var turn = new Vector3((float)rate[0], (float)rate[1], (float)rate[2]) * (float)(Math.PI / 180 * dt);
+            if (turn.Length() > 0)
+                attitude = Quaternion.Normalize(attitude * Quaternion.CreateFromAxisAngle(Vector3.Normalize(turn), turn.Length()));
+            Vector3 up = Vector3.Transform(Vector3.UnitZ, Quaternion.Conjugate(attitude)) * OneG;
+            text.Append(CultureInfo.InvariantCulture, $",{Math.Round(up.X)},{Math.Round(up.Y)},{Math.Round(up.Z)}");
+
+            // Electrical turns per minute, divided by 100, like Betaflight stores it.
+            for (int motor = 0; motor < 4; motor++)
+                text.Append(CultureInfo.InvariantCulture, $",{Math.Round(motorHz * 60 / 100 * (MotorPoles / 2))}");
+            // More throttle drains the battery faster.
+            volts -= dt * throttle * 0.08;
+            text.Append(CultureInfo.InvariantCulture, $",{Math.Round((volts - throttle * 0.8) * 100)}\n");
         }
     }
 
@@ -141,6 +159,10 @@ public static class SyntheticLog
             ("feedforward_weight", $"{Fgain},{Fgain},{Fgain}"),
             ("gyro_lpf1_static_hz", "150"),
             ("motorOutput", "48,2047"),
+            ("motor_poles", $"{MotorPoles}"),
+            ("acc_1G", $"{OneG}"),
+            ("vbatcellvoltage", "330,350,430"),
+            ("vbatref", "1680"),
         ];
         foreach ((string key, string value) in settings)
             text.Append(CultureInfo.InvariantCulture, $"\"{key}\",\"{value}\"\n");

@@ -67,6 +67,8 @@ public partial class ToolView : UserControl
         PlotRow.Height = hasPlots ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
         TableRow.Height = !hasTable ? new GridLength(0) : hasPlots || result.Commands.Length > 0 ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
         TableBox.MaxHeight = hasPlots ? 210 : double.PositiveInfinity;
+        CommandBox.Margin = new Thickness(0, hasPlots ? 0 : 30 + 22 * (result.Table?.Rows.Count ?? 0) + 24, 0, 0); // below the table
+        CommandBox.VerticalAlignment = VerticalAlignment.Top;
         TableBox.VerticalAlignment = hasPlots ? VerticalAlignment.Stretch : VerticalAlignment.Top;
     }
 

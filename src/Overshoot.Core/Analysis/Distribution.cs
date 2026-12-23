@@ -11,6 +11,18 @@ namespace Overshoot.Core.Analysis;
 /// <param name="Percentile95">95 % of the time the value is smaller than this (without the sign).</param>
 public sealed record Distribution(double[] Center, double[] Percent, double Mean, double MeanSize, double Largest, double Percentile95)
 {
+    /// <summary>
+    /// Steps for whole numbers. Every step contains equally many whole numbers and one step has 0 in the middle.
+    /// Otherwise some steps would get more numbers than others, and the curve would show false dips.
+    /// </summary>
+    public static (double From, double To, int Steps) WholeNumberSteps(double low, double high, int most)
+    {
+        int width = Math.Max(1, (int)Math.Ceiling((high - low) / most));
+        width += 1 - width % 2; // odd
+        double first = Math.Floor(low / width + 0.5), last = Math.Floor(high / width + 0.5);
+        return ((first - 0.5) * width, (last + 0.5) * width, (int)(last - first) + 1);
+    }
+
     /// <returns>Null if there are no values in the range.</returns>
     public static Distribution? Calculate(FlightLog log, float[] values, double from, double to, int steps, (double Start, double End)? range = null)
     {

@@ -217,7 +217,7 @@
   "delay_response": "Verzögerung Setpoint → Gyro",
   "motor_harmonic": "Motor ×{0}",
   "dynamic_notch": "Dynamischer Notch {0}",
-  "map_note": "Alle Karten benutzen die gleichen Farben: heller = stärker. Dunkle leere Flächen = keine Daten.",
+  "map_note": "Alle Karten benutzen die gleichen Farben: heller = stärker. Stickbewegungen unter 30 Hz können stärker sein als die hellste Farbe. Leere Flächen = keine Daten.",
   "error_distribution": "wie oft jeder Fehler vorkommt",
   "error_by_setpoint": "Fehler je Drehgeschwindigkeit",
   "stat_mean": "Durchschnitt",
@@ -326,5 +326,6 @@
   "event_Disarmed": "Gesichert",
   "event_AngleMode": "Angle-Modus",
   "event_HorizonMode": "Horizon-Modus",
-  "event_ModeChanged": "Modus geändert"
+  "event_ModeChanged": "Modus geändert",
+  "unit_hz": "Hz"
 }
