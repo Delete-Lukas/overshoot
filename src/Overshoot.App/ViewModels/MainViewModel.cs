@@ -5,6 +5,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Overshoot.App.Localization;
 using Overshoot.App.Services;
+using Overshoot.App.Tools;
+using Overshoot.Core.Analysis;
 using Overshoot.Core.Demo;
 using Overshoot.Core.Logs;
 
@@ -13,8 +15,10 @@ namespace Overshoot.App.ViewModels;
 /// <summary>The brain of the main window: opens logs and fills the charts.</summary>
 public sealed partial class MainViewModel : ObservableObject
 {
-    // Colours that stay distinguishable on the dark background, also for colour-blind people.
-    private const string Blue = "#338ced", Orange = "#e76624", Aqua = "#00a888", Yellow = "#d28e05", Grey = "#6b7480";
+    private const string Blue = ChartColors.Blue, Orange = ChartColors.Orange, Aqua = ChartColors.Aqua, Yellow = ChartColors.Yellow, Grey = ChartColors.Grey;
+
+    /// <summary>More flights at once would make the charts unreadable.</summary>
+    public const int MostCompared = 4;
 
     private readonly IFilePicker _files;
     private readonly AppSettings _settings;
@@ -22,6 +26,8 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly ChartViewModel _pid;
     private readonly ChartViewModel _motors;
     private readonly ChartViewModel _throttle;
+    private readonly ChartViewModel _extra;
+    private bool _isUpdatingFlights;
     private CancellationTokenSource? _loading;
 
     public MainViewModel(IFilePicker files, AppSettings settings)
@@ -33,19 +39,48 @@ public sealed partial class MainViewModel : ObservableObject
         _pid = new ChartViewModel("chart_pid", "unit_raw", "missing_pid", Viewport);
         _motors = new ChartViewModel("chart_motors", "unit_raw", "missing_motors", Viewport);
         _throttle = new ChartViewModel("chart_throttle", "unit_percent", "missing_throttle", Viewport) { FixedRange = (0, 100) };
-        Charts = [_rates, _pid, _motors, _throttle];
+        _extra = new ChartViewModel("chart_extra", "unit_raw", "missing_extra", Viewport);
+        Charts = [_rates, _pid, _motors, _throttle, _extra];
+
+        Extra = new ChoiceOption("extra", "off", ExtraIds);
+        if (settings.ToolOptions.GetValueOrDefault("log.extra") is { } saved)
+            Extra.Saved = saved;
+        Extra.Changed += () =>
+        {
+            settings.ToolOptions["log.extra"] = Extra.Saved;
+            settings.TrySave();
+            FillExtraChart();
+            OnPropertyChanged(nameof(ShowExtra));
+        };
+
+        LogPage = new PageViewModel("log");
+        Replay = new ReplayViewModel(Viewport, Charts);
+        Tools =
+        [
+            new StepTool(settings), new SpectrumTool(settings), new ThrottleTool(settings), new TimeTool(settings), new ErrorTool(settings),
+            new HintsTool(settings), new StatisticsTool(settings), new SetupTool(settings), new SlidersTool(settings), new FilterTool(settings), new PidTool(settings),
+        ];
+        Pages = [LogPage, .. Tools, Replay];
+        SelectedPage = LogPage;
 
         Viewport.CursorChanged += () =>
         {
             foreach (ChartViewModel chart in Charts)
                 chart.ShowValuesAtCursor();
             OnPropertyChanged(nameof(CursorText));
+            if (Viewport.Cursor is { } time)
+                Replay.FollowCursor(time);
         };
         Viewport.SelectionChanged += () =>
         {
             OnPropertyChanged(nameof(SelectionText));
             ZoomToSelectionCommand.NotifyCanExecuteChanged();
             ClearSelectionCommand.NotifyCanExecuteChanged();
+            if (SelectedFlight is { } flight && flight.Range != Viewport.Selection)
+            {
+                flight.Range = Viewport.Selection;
+                UpdateTools();
+            }
         };
     }
 
@@ -56,6 +91,33 @@ public sealed partial class MainViewModel : ObservableObject
     public IReadOnlyList<ChartViewModel> Charts { get; }
 
     public ObservableCollection<FlightViewModel> Flights { get; } = [];
+
+    public PageViewModel LogPage { get; }
+
+    public IReadOnlyList<ToolViewModel> Tools { get; }
+
+    public ReplayViewModel Replay { get; }
+
+    public IReadOnlyList<PageViewModel> Pages { get; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLogPage), nameof(IsReplayPage), nameof(SelectedTool), nameof(IsToolPage))]
+    public partial PageViewModel SelectedPage { get; set; }
+
+    public bool IsLogPage => SelectedPage == LogPage;
+
+    public bool IsReplayPage => SelectedPage == Replay;
+
+    public bool IsToolPage => SelectedTool is not null;
+
+    public ToolViewModel? SelectedTool => SelectedPage as ToolViewModel;
+
+    private static readonly string[] ExtraIds = ["off", nameof(Signal.PidError), nameof(Signal.PidSum), "stickrate", "rpm", "battery", "debug03", "debug47"];
+
+    /// <summary>What the additional chart of the log viewer shows.</summary>
+    public ChoiceOption Extra { get; }
+
+    public bool ShowExtra => Extra.Value != "off";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasFlight), nameof(IsSynthetic), nameof(ShowWelcome))]
@@ -101,7 +163,7 @@ public sealed partial class MainViewModel : ObservableObject
                 return L["status_no_selection"];
             double[] time = flight.Log.Time;
             int samples = SampleTiming.IndexAt(time, s.End) - SampleTiming.IndexAt(time, s.Start) + 1;
-            return L.Format("status_selection", s.Start, s.End, s.End - s.Start, samples);
+            return L.Format("status_selection", s.Start, s.End, s.End - s.Start, samples, 1 / (s.End - s.Start));
         }
     }
 
@@ -124,6 +186,11 @@ public sealed partial class MainViewModel : ObservableObject
                 chart.RefreshTexts();
             foreach (FlightViewModel flight in Flights)
                 flight.RefreshTexts();
+            Extra.RefreshTexts();
+            NameFlights();
+            foreach (PageViewModel page in Pages)
+                page.RefreshTexts();
+            UpdateTools();
         }
     }
 
@@ -134,6 +201,28 @@ public sealed partial class MainViewModel : ObservableObject
     {
         IReadOnlyList<string> paths = _files.PickLogs();
         return paths.Count > 0 ? LoadFilesAsync(paths) : Task.CompletedTask;
+    }
+
+    /// <summary>Opens more logs without closing the current ones, to compare them.</summary>
+    [RelayCommand]
+    private Task AddAsync()
+    {
+        IReadOnlyList<string> paths = _files.PickLogs();
+        return paths.Count > 0 ? LoadFilesAsync(paths, keepOpen: true) : Task.CompletedTask;
+    }
+
+    [RelayCommand]
+    private void CloseFlight(FlightViewModel flight)
+    {
+        int index = Flights.IndexOf(flight);
+        if (index < 0)
+            return;
+        Flights.RemoveAt(index);
+        if (SelectedFlight == flight || SelectedFlight is null)
+            SelectedFlight = Flights.Count > 0 ? Flights[Math.Min(index, Flights.Count - 1)] : null;
+        flight.PropertyChanged -= OnFlightChanged;
+        NameFlights();
+        UpdateComparison();
     }
 
     [RelayCommand]
@@ -161,7 +250,7 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     /// <summary>Opens files from the menu, from drag and drop or from the command line.</summary>
-    public Task LoadFilesAsync(IReadOnlyList<string> paths) => LoadAsync((progress, cancel) =>
+    public Task LoadFilesAsync(IReadOnlyList<string> paths, bool keepOpen = false) => LoadAsync((progress, cancel) =>
     {
         var flights = new List<FlightLog>();
         var errors = new List<string>();
@@ -184,12 +273,12 @@ public sealed partial class MainViewModel : ObservableObject
             }
         }
         return new LoadResult(flights, errors);
-    });
+    }, keepOpen);
 
     private sealed record LoadResult(IReadOnlyList<FlightLog> Flights, IReadOnlyList<string> Errors);
 
     /// <summary>Runs the reading in the background, so the window never freezes.</summary>
-    private async Task LoadAsync(Func<IProgress<double>, CancellationToken, LoadResult> read)
+    private async Task LoadAsync(Func<IProgress<double>, CancellationToken, LoadResult> read, bool keepOpen = false)
     {
         _loading?.Cancel();
         using var loading = new CancellationTokenSource();
@@ -211,11 +300,23 @@ public sealed partial class MainViewModel : ObservableObject
 
             if (result.Flights.Count > 0)
             {
-                SelectedFlight = null;
-                Flights.Clear();
-                foreach (FlightLog log in result.Flights)
-                    Flights.Add(new FlightViewModel(log));
-                SelectedFlight = Flights[0];
+                bool isAdding = keepOpen && Flights.Count > 0;
+                if (!isAdding)
+                {
+                    SelectedFlight = null;
+                    Flights.Clear();
+                }
+                FlightViewModel[] added = [.. result.Flights.Select(log => new FlightViewModel(log))];
+                foreach (FlightViewModel flight in added)
+                {
+                    flight.PropertyChanged += OnFlightChanged;
+                    Flights.Add(flight);
+                }
+                NameFlights();
+                if (isAdding)
+                    added[0].IsCompared = true;
+                else
+                    SelectedFlight = Flights[0];
             }
             if (result.Errors.Count > 0)
                 ErrorText = string.Join(Environment.NewLine, result.Errors);
@@ -244,19 +345,123 @@ public sealed partial class MainViewModel : ObservableObject
 
     partial void OnSelectedFlightChanged(FlightViewModel? value)
     {
+        _ = Replay.SetFlightAsync(value?.Log);
         if (value is null)
             return;
-        Viewport.Open(value.Log.Duration);
+        (double Start, double End)? range = value.Range;
+        Viewport.Open(value.Log.Duration, value.Log.Events);
+        if (range is { } r)
+            Viewport.Select(r.Start, r.End);
+        UpdateComparison();
+        FillExtraChart();
         FillAxisCharts();
         FillWholeQuadCharts();
     }
 
-    partial void OnAxisChanged(Axis value) => FillAxisCharts();
+    partial void OnAxisChanged(Axis value)
+    {
+        FillAxisCharts();
+        FillExtraChart();
+    }
 
     partial void OnFitVisibleRangeChanged(bool value)
     {
         foreach (ChartViewModel chart in Charts)
             chart.FitVisibleRange = value;
+    }
+
+    partial void OnSelectedPageChanged(PageViewModel value)
+    {
+        foreach (ToolViewModel tool in Tools ?? [])
+            tool.SetActive(tool == value);
+    }
+
+    private void OnFlightChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(FlightViewModel.IsCompared) || _isUpdatingFlights)
+            return;
+        var changed = (FlightViewModel)sender!;
+        if (changed.IsCompared && !changed.IsMain && Flights.Count(flight => flight.IsCompared || flight.IsMain) > MostCompared)
+        {
+            changed.IsCompared = false;
+            ErrorText = L.Format("compare_too_many", MostCompared);
+            return;
+        }
+        UpdateComparison();
+    }
+
+    /// <summary>Decides which flights are compared. A flight keeps its colour as long as it is included.</summary>
+    private void UpdateComparison()
+    {
+        _isUpdatingFlights = true;
+        foreach (FlightViewModel flight in Flights)
+            flight.IsMain = flight == SelectedFlight;
+        // Selecting another flight can make it one too many.
+        while (Flights.Count(flight => flight.IsCompared || flight.IsMain) > MostCompared)
+            Flights.Last(flight => flight.IsCompared && !flight.IsMain).IsCompared = false;
+        foreach (FlightViewModel flight in Flights)
+        {
+            if (!flight.IsCompared && !flight.IsMain)
+                flight.Color = null;
+        }
+        foreach (FlightViewModel flight in Flights)
+        {
+            if (flight.IsCompared || flight.IsMain)
+                flight.Color ??= ChartColors.Flights.First(color => Flights.All(other => other.Color != color));
+        }
+        _isUpdatingFlights = false;
+        UpdateTools();
+    }
+
+    /// <summary>Gives the tools the selected flight and after it the ones to compare.</summary>
+    private void UpdateTools()
+    {
+        ToolInput[] inputs =
+        [
+            .. Flights.Where(flight => flight.IsMain || flight.IsCompared).OrderByDescending(flight => flight.IsMain)
+                .Select(flight => new ToolInput(flight.Log, flight.Range, flight.ShortName, flight.Color!))
+        ];
+        foreach (ToolViewModel tool in Tools)
+            tool.SetFlights(inputs);
+    }
+
+    /// <summary>Short names: "Flight 2" is enough within one file, otherwise the file name is needed too.</summary>
+    private void NameFlights()
+    {
+        bool oneFile = Flights.Select(flight => flight.Log.SourceName).Distinct().Count() <= 1;
+        foreach (FlightViewModel flight in Flights)
+        {
+            string number = L.Format("flight_short", flight.Log.FlightNumber);
+            flight.ShortName = oneFile ? number : $"{Path.GetFileNameWithoutExtension(flight.Log.SourceName)} · {number}";
+        }
+    }
+
+    /// <summary>The additional chart that the user can choose.</summary>
+    private void FillExtraChart()
+    {
+        if (SelectedFlight?.Log is not { } log)
+            return;
+        string[] colors = [Blue, Orange, Aqua, Yellow];
+        SeriesViewModel Calculated(string key, string color, string fields, float[]? values, params object[] names) => new(key, color, fields, log.Time, values, names);
+        SeriesViewModel[] Debug(int first) => [.. colors.Select((color, i) => Calculated("series_debug", color, $"debug[{first + i}]", log.Get($"debug[{first + i}]"), first + i))];
+        _extra.Show(log.Time, Extra.Value switch
+        {
+            nameof(Signal.PidError) => [Calculated("choice_PidError", Blue, $"{FlightFields.Setpoint(Axis)}, {FlightFields.Gyro(Axis)}", Signals.Read(log, Signal.PidError, Axis).Values)],
+            nameof(Signal.PidSum) => [Calculated("choice_PidSum", Blue, $"{FlightFields.P(Axis)}, {FlightFields.I(Axis)}", Signals.Read(log, Signal.PidSum, Axis).Values)],
+            "stickrate" =>
+            [
+                Calculated("choice_stickrate", Blue, $"rcCommand[{(int)Axis}], rates_type", Signals.StickRate(log, Axis)),
+                Line(log, "series_setpoint", Orange, FlightFields.Setpoint(Axis)),
+            ],
+            "rpm" => [.. colors.Select((color, i) => Calculated("series_motor", color, $"eRPM[{i}], motor_poles", Signals.MotorHz(log, i), i + 1))],
+            "battery" =>
+            [
+                Calculated("series_battery_percent", Blue, "vbatLatest, vbatcellvoltage, vbatref", Signals.BatteryPercent(log)),
+            ],
+            "debug03" => Debug(0),
+            "debug47" => Debug(4),
+            _ => [],
+        });
     }
 
     /// <summary>The charts that show only roll, pitch or yaw.</summary>
@@ -268,7 +473,7 @@ public sealed partial class MainViewModel : ObservableObject
         // The first line is drawn at the back.
         _rates.Show(log.Time,
         [
-            Line(log, "series_gyro_unfiltered", Grey, FlightFields.GyroUnfiltered(Axis)),
+            new SeriesViewModel("series_gyro_unfiltered", Grey, FlightFields.GyroUnfiltered(Axis), log.Time, FlightFields.GyroUnfilteredValues(log, Axis)),
             Line(log, "series_gyro", Blue, FlightFields.Gyro(Axis)),
             Line(log, "series_setpoint", Orange, FlightFields.Setpoint(Axis)),
         ]);
@@ -298,6 +503,10 @@ public sealed partial class MainViewModel : ObservableObject
         new(nameKey, color, field, log.Time, log.Get(field));
 
     // ---------- moving around ----------
+
+    /// <param name="step">1 = next page, -1 = previous page.</param>
+    public void ChangePage(int step) =>
+        SelectedPage = Pages[(Pages.ToList().IndexOf(SelectedPage) + step + Pages.Count) % Pages.Count];
 
     [RelayCommand]
     private void ShowAxis(Axis axis) => Axis = axis;

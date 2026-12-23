@@ -15,6 +15,9 @@ public sealed class AppSettings
 
     public string? Language { get; set; }
 
+    /// <summary>What the user chose in the tools, for example "step.min_input" = "40".</summary>
+    public Dictionary<string, string> ToolOptions { get; set; } = [];
+
     /// <summary>The saved language, or the language of Windows on the first start.</summary>
     public string LanguageOrDefault
     {

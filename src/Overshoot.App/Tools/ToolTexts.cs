@@ -1,0 +1,61 @@
+using Overshoot.App.Localization;
+using Overshoot.Core.Analysis;
+using Overshoot.Core.Logs;
+
+namespace Overshoot.App.Tools;
+
+/// <summary>Small helpers that several tools use.</summary>
+internal static class ToolTexts
+{
+    private static Loc L => Loc.Instance;
+
+    public static readonly Axis[] Axes = [Axis.Roll, Axis.Pitch, Axis.Yaw];
+
+    public static string Name(Axis axis) => L[$"axis_{axis.ToString().ToLowerInvariant()}"];
+
+    public static string Name(Signal signal) => L[$"choice_{signal}"];
+
+    public static string Missing(string fields) => L.Format("missing_fields", fields);
+
+    /// <summary>A number, or a dash if it is unknown.</summary>
+    public static string Number(double? value, string format = "0.0", string unit = "") =>
+        value is { } v && double.IsFinite(v) ? v.ToString(format, L.Culture) + (unit.Length > 0 ? " " + unit : "") : "–";
+
+    /// <summary>With one flight every signal has its own colour. With several flights the colour shows the flight.</summary>
+    public static string ColorOf(Signal signal) => signal switch
+    {
+        Signal.GyroUnfiltered => ChartColors.Grey,
+        Signal.Gyro or Signal.P => ChartColors.Blue,
+        Signal.D or Signal.PidSum => ChartColors.Aqua,
+        Signal.F or Signal.PidError => ChartColors.Yellow,
+        _ => ChartColors.Orange,
+    };
+
+    public static double[,] ToDecibel(double[,] amplitude)
+    {
+        var result = new double[amplitude.GetLength(0), amplitude.GetLength(1)];
+        for (int row = 0; row < result.GetLength(0); row++)
+        {
+            for (int column = 0; column < result.GetLength(1); column++)
+                result[row, column] = double.IsNaN(amplitude[row, column]) ? double.NaN : Spectrum.ToDecibel(amplitude[row, column]);
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// Gives all maps the same colours, otherwise a quiet one would look as loud as a noisy one.
+    /// The brightest colour is the loudest value, the darkest is 50 dB below.
+    /// </summary>
+    public static PlotModel[] WithSameColors(PlotModel[] plots)
+    {
+        double loudest = double.NegativeInfinity;
+        foreach (PlotModel plot in plots)
+        {
+            foreach (double value in plot.Map?.Values ?? new double[0, 0])
+                loudest = value > loudest ? value : loudest;
+        }
+        if (double.IsInfinity(loudest))
+            return plots;
+        return [.. plots.Select(plot => plot.Map is { } map ? plot with { Map = map with { Darkest = loudest - 50, Brightest = loudest } } : plot)];
+    }
+}

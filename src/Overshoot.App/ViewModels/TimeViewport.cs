@@ -24,13 +24,17 @@ public sealed class TimeViewport
     /// <summary>Time under the mouse, or null when the mouse is not over a chart.</summary>
     public double? Cursor { get; private set; }
 
+    /// <summary>Things that happened during the flight, drawn as dotted lines.</summary>
+    public IReadOnlyList<Overshoot.Core.Logs.FlightEvent> Events { get; private set; } = [];
+
     public event Action? RangeChanged;
     public event Action? SelectionChanged;
     public event Action? CursorChanged;
 
     /// <summary>Starts again for a new flight.</summary>
-    public void Open(double duration)
+    public void Open(double duration, IReadOnlyList<Overshoot.Core.Logs.FlightEvent>? events = null)
     {
+        Events = events ?? [];
         Duration = Math.Max(duration, SmallestSpan);
         Cursor = null;
         Selection = null;

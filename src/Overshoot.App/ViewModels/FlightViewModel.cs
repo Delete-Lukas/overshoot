@@ -7,8 +7,26 @@ namespace Overshoot.App.ViewModels;
 public sealed record SettingsGroupViewModel(string Title, IReadOnlyList<KeyValuePair<string, string>> Items);
 
 /// <summary>One flight in the flight picker, with the facts for the side panel.</summary>
-public sealed class FlightViewModel(FlightLog log) : ObservableObject
+public sealed partial class FlightViewModel(FlightLog log) : ObservableObject
 {
+    /// <summary>Also shown in the tools, next to the selected flight.</summary>
+    [ObservableProperty]
+    public partial bool IsCompared { get; set; }
+
+    /// <summary>The selected flight is always included in a comparison.</summary>
+    [ObservableProperty]
+    public partial bool IsMain { get; set; }
+
+    /// <summary>The colour of this flight in comparisons, or null if it is not included.</summary>
+    [ObservableProperty]
+    public partial string? Color { get; set; }
+
+    /// <summary>The selected time range. Every flight remembers its own.</summary>
+    public (double Start, double End)? Range { get; set; }
+
+    /// <summary>Short name for legends.</summary>
+    public string ShortName { get; set; } = "";
+
     private static Loc L => Loc.Instance;
 
     public FlightLog Log { get; } = log;

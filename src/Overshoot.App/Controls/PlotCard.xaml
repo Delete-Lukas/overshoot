@@ -1,0 +1,21 @@
+<UserControl x:Class="Overshoot.App.Controls.PlotCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:scottplot="clr-namespace:ScottPlot.WPF;assembly=ScottPlot.WPF"
+             MinHeight="110">
+    <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="6" Margin="0,0,6,6">
+        <DockPanel>
+            <DockPanel DockPanel.Dock="Top" Margin="12,6,12,0">
+                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="Position" Style="{StaticResource Muted}" FontFamily="Consolas" Margin="10,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Right" TextWrapping="NoWrap" />
+            </DockPanel>
+            <WrapPanel x:Name="Legend" DockPanel.Dock="Top" Margin="12,2,12,0" />
+            <TextBlock x:Name="SmallMessage" DockPanel.Dock="Bottom" Text="{Binding Message}" Style="{StaticResource Muted}" Margin="12,0,12,6" />
+            <Grid>
+                <scottplot:WpfPlot x:Name="Plot" Focusable="False" />
+                <TextBlock x:Name="BigMessage" Text="{Binding Message}" Style="{StaticResource Muted}" TextAlignment="Center"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420" Margin="16,8" />
+            </Grid>
+        </DockPanel>
+    </Border>
+</UserControl>

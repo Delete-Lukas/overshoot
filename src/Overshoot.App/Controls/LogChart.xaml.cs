@@ -106,6 +106,17 @@ public partial class LogChart : UserControl
         _selection = Plot.Plot.Add.HorizontalSpan(0, 0);
         _selection.FillStyle.Color = Color.FromHex("#338CED").WithAlpha(0.12);
         _selection.LineStyle.Color = Color.FromHex("#338CED");
+        foreach (FlightEvent happened in chart.Viewport.Events)
+        {
+            VerticalLine line = Plot.Plot.Add.VerticalLine(happened.Time, 1, Color.FromHex("#6b7480"), LinePattern.Dotted);
+            line.Text = Localization.Loc.Instance[$"event_{happened.Kind}"];
+            line.LabelFontSize = 10;
+            line.LabelFontColor = Color.FromHex("#9AA3AF");
+            line.LabelBackgroundColor = Color.FromHex("#14171c");
+            line.LabelRotation = -90;
+            line.LabelAlignment = Alignment.MiddleLeft;
+            line.LabelOffsetY = -4;
+        }
         UpdateSelection();
         UpdateView();
     }

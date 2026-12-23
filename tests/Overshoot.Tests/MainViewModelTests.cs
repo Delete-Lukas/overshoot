@@ -6,10 +6,11 @@ namespace Overshoot.Tests;
 
 public sealed class MainViewModelTests : IDisposable
 {
-    private sealed class NoFiles : IFilePicker
+    internal sealed class NoFiles : IFilePicker
     {
         public IReadOnlyList<string> PickLogs() => [];
         public string? PickSaveCsv(string suggestedName) => null;
+        public string? PickSavePng(string suggestedName) => null;
     }
 
     private readonly string _folder = Directory.CreateTempSubdirectory("overshoot-test").FullName;
@@ -36,7 +37,7 @@ public sealed class MainViewModelTests : IDisposable
         Assert.Equal(2, _app.Flights.Count);
         Assert.True(_app.IsSynthetic);
         Assert.False(_app.ShowWelcome);
-        Assert.All(_app.Charts, chart => Assert.True(chart.HasData));
+        Assert.All(_app.Charts.Take(4), chart => Assert.True(chart.HasData));
     }
 
     [Fact]
@@ -59,7 +60,7 @@ public sealed class MainViewModelTests : IDisposable
     {
         await _app.LoadFilesAsync([MakeFile("a.csv", "loopIteration,time,gyroADC[0],axisP[0]\n0,0,1,1\n1,1000,2,2\n")]);
 
-        Assert.Equal([true, true, false, false], _app.Charts.Select(chart => chart.HasData));
+        Assert.Equal([true, true, false, false], _app.Charts.Take(4).Select(chart => chart.HasData));
         Assert.Equal([false, true, false], _app.Charts[0].Series.Select(line => line.IsAvailable));
         Assert.False(_app.IsSynthetic);
     }

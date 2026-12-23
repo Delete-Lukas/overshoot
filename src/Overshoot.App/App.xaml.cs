@@ -21,8 +21,9 @@ public partial class App : Application
         AppSettings settings = AppSettings.Load();
         Loc.Instance.SetLanguage(settings.LanguageOrDefault);
 
-        var viewModel = new MainViewModel(new FilePicker(), settings);
-        new MainWindow(viewModel).Show();
+        var files = new FilePicker();
+        var viewModel = new MainViewModel(files, settings);
+        new MainWindow(viewModel, files).Show();
 
         // "Open with Overshoot" in Windows Explorer passes the files as arguments.
         if (e.Args.Length > 0)

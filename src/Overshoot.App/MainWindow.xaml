@@ -14,6 +14,7 @@
 
     <Window.InputBindings>
         <KeyBinding Key="O" Modifiers="Ctrl" Command="{Binding OpenCommand}" />
+        <KeyBinding Key="O" Modifiers="Ctrl+Shift" Command="{Binding AddCommand}" />
         <KeyBinding Key="D" Modifiers="Ctrl" Command="{Binding OpenDemoCommand}" />
         <KeyBinding Key="F1" Command="{Binding ToggleShortcutsCommand}" />
         <KeyBinding Key="Escape" Command="{Binding EscapeCommand}" />
@@ -23,8 +24,12 @@
         <Menu DockPanel.Dock="Top" Background="Transparent">
             <MenuItem Header="{loc:T menu_file}">
                 <MenuItem Header="{loc:T open_log}" Command="{Binding OpenCommand}" InputGestureText="Ctrl+O" />
+                <MenuItem Header="{loc:T add_log}" Command="{Binding AddCommand}" InputGestureText="Ctrl+Shift+O" />
                 <MenuItem Header="{loc:T open_demo}" Command="{Binding OpenDemoCommand}" InputGestureText="Ctrl+D" />
                 <MenuItem Header="{loc:T save_demo}" Command="{Binding SaveDemoCommand}" />
+                <Separator />
+                <MenuItem Header="{loc:T save_picture}" Click="OnSavePicture" IsEnabled="{Binding HasFlight}" InputGestureText="Ctrl+S" />
+                <MenuItem Header="{loc:T copy_picture}" Click="OnCopyPicture" IsEnabled="{Binding HasFlight}" InputGestureText="Ctrl+C" />
                 <Separator />
                 <MenuItem Header="{loc:T exit}" Click="OnExit" InputGestureText="Alt+F4" />
             </MenuItem>
@@ -83,7 +88,60 @@
                 <!-- Side panel -->
                 <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="6">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-                        <StackPanel Margin="14,12" DataContext="{Binding SelectedFlight}">
+                        <StackPanel>
+                        <StackPanel Margin="14,12,14,0">
+                            <DockPanel Margin="0,0,0,6">
+                                <Button DockPanel.Dock="Right" Content="{loc:T add_short}" Command="{Binding AddCommand}" ToolTip="{loc:T add_log}" FontSize="12" Padding="10,3" />
+                                <TextBlock Text="{loc:T flights_title}" Style="{StaticResource PanelTitle}" VerticalAlignment="Center" Margin="0" />
+                            </DockPanel>
+                            <ListBox ItemsSource="{Binding Flights}" SelectedItem="{Binding SelectedFlight}" MaxHeight="230" Background="Transparent" BorderThickness="0" Padding="0"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{loc:T flights_title}">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding Label}" />
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="ListBoxItem">
+                                                    <Border x:Name="Box" Background="Transparent" CornerRadius="4" Padding="6,3" Margin="0,1" BorderThickness="1" BorderBrush="Transparent">
+                                                        <ContentPresenter />
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource LineBrush}" /></Trigger>
+                                                        <Trigger Property="IsSelected" Value="True"><Setter TargetName="Box" Property="Background" Value="{StaticResource LineBrush}" /></Trigger>
+                                                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource AccentBrush}" /></Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Content="✕" Click="OnCloseFlight" ToolTip="{loc:T close_flight}" FontSize="10" Padding="5,2" MinWidth="0" MinHeight="0"
+                                                    Background="Transparent" BorderThickness="0" VerticalAlignment="Center" AutomationProperties.Name="{loc:T close_flight}" />
+                                            <CheckBox DockPanel.Dock="Left" ToolTip="{loc:T compare_tip}" MinWidth="0" MinHeight="0" Padding="0" VerticalAlignment="Center" AutomationProperties.Name="{loc:T compare_tip}">
+                                                <CheckBox.Style>
+                                                    <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+                                                        <Setter Property="IsChecked" Value="{Binding IsCompared, Mode=TwoWay}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsMain}" Value="True">
+                                                                <Setter Property="IsChecked" Value="True" />
+                                                                <Setter Property="IsEnabled" Value="False" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </CheckBox.Style>
+                                            </CheckBox>
+                                            <Border DockPanel.Dock="Left" Width="10" Height="10" CornerRadius="5" Margin="6,0,8,0" Background="{Binding Color, TargetNullValue=Transparent}" />
+                                            <TextBlock Text="{Binding Label}" Style="{StaticResource Value}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding Label}" />
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <TextBlock Text="{loc:T compare_help}" Style="{StaticResource Muted}" Margin="0,4,0,0" />
+                        </StackPanel>
+                        <StackPanel Margin="14,18,14,12" DataContext="{Binding SelectedFlight}">
                             <TextBlock Text="{loc:T info_title}" Style="{StaticResource PanelTitle}" />
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -165,24 +223,54 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </StackPanel>
+                        </StackPanel>
                     </ScrollViewer>
                 </Border>
 
                 <GridSplitter Grid.Column="1" Style="{StaticResource Splitter}" ResizeBehavior="PreviousAndNext" />
 
                 <DockPanel Grid.Column="2">
+                    <!-- The pages -->
+                    <ListBox DockPanel.Dock="Top" ItemsSource="{Binding Pages}" SelectedItem="{Binding SelectedPage}" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,8"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{loc:T pages}">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="Box" Background="Transparent" CornerRadius="4" Padding="11,5" Margin="0,0,2,2" BorderThickness="0,0,0,2" BorderBrush="Transparent">
+                                                <TextBlock Text="{Binding Title}" FontSize="13" Foreground="{TemplateBinding Foreground}" />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{StaticResource TextBrush}" /></Trigger>
+                                                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="Background" Value="{StaticResource LineBrush}" /></Trigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                                                    <Setter TargetName="Box" Property="Background" Value="{StaticResource SurfaceBrush}" />
+                                                    <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                    </ListBox>
+
+                    <Grid>
+                    <controls:ToolView x:Name="Tool" DataContext="{Binding SelectedTool}" Visibility="{Binding DataContext.IsToolPage, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ShowIf}}" />
+                    <controls:ReplayView x:Name="Replay" DataContext="{Binding Replay}" Visibility="{Binding DataContext.IsReplayPage, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ShowIf}}" />
+                    <DockPanel Visibility="{Binding IsLogPage, Converter={StaticResource ShowIf}}">
                     <!-- One row of controls above all charts -->
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" LastChildFill="False">
-                        <TextBlock Text="{loc:T flight_picker}" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="2,0,8,0" />
-                        <ComboBox ItemsSource="{Binding Flights}" SelectedItem="{Binding SelectedFlight}" MinWidth="240" MaxWidth="420"
-                                  AutomationProperties.Name="{loc:T flight_picker}">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate>
-                                    <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
-                        <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="6" Padding="2" Margin="16,0" VerticalAlignment="Center">
+                        <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="6" Padding="2" Margin="0,0,16,0" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal">
                                 <RadioButton Style="{StaticResource Segment}" Content="{loc:T axis_roll}" ToolTip="1"
                                              IsChecked="{Binding Axis, Converter={StaticResource IsEqual}, ConverterParameter={x:Static logs:Axis.Roll}}" />
@@ -192,12 +280,14 @@
                                              IsChecked="{Binding Axis, Converter={StaticResource IsEqual}, ConverterParameter={x:Static logs:Axis.Yaw}}" />
                             </StackPanel>
                         </Border>
+                        <TextBlock Text="{loc:T option_extra}" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,6,0" TextWrapping="NoWrap" />
+                        <ComboBox ItemsSource="{Binding Extra.Choices}" SelectedIndex="{Binding Extra.Index}" MinWidth="130" FontSize="12" VerticalAlignment="Center" AutomationProperties.Name="{loc:T option_extra}" />
                         <Button DockPanel.Dock="Right" Content="{loc:T show_all}" Command="{Binding ShowAllCommand}" />
                         <Button DockPanel.Dock="Right" Content="{loc:T zoom_selection}" Command="{Binding ZoomToSelectionCommand}" Margin="0,0,8,0" />
                     </DockPanel>
 
                     <!-- The charts. The lines between them can be dragged to change the heights. -->
-                    <Grid>
+                    <Grid x:Name="LogCharts">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="3*" MinHeight="70" />
                             <RowDefinition Height="6" />
@@ -206,6 +296,8 @@
                             <RowDefinition Height="2.2*" MinHeight="70" />
                             <RowDefinition Height="6" />
                             <RowDefinition Height="1.6*" MinHeight="70" />
+                            <RowDefinition x:Name="ExtraSplit" Height="0" />
+                            <RowDefinition x:Name="ExtraRow" Height="0" />
                         </Grid.RowDefinitions>
                         <controls:LogChart Grid.Row="0" DataContext="{Binding Charts[0]}" />
                         <GridSplitter Grid.Row="1" Style="{StaticResource Splitter}" ResizeBehavior="PreviousAndNext" />
@@ -214,6 +306,10 @@
                         <controls:LogChart Grid.Row="4" DataContext="{Binding Charts[2]}" />
                         <GridSplitter Grid.Row="5" Style="{StaticResource Splitter}" ResizeBehavior="PreviousAndNext" />
                         <controls:LogChart Grid.Row="6" DataContext="{Binding Charts[3]}" />
+                        <GridSplitter Grid.Row="7" Style="{StaticResource Splitter}" ResizeBehavior="PreviousAndNext" />
+                        <controls:LogChart Grid.Row="8" DataContext="{Binding Charts[4]}" />
+                    </Grid>
+                    </DockPanel>
                     </Grid>
                 </DockPanel>
             </Grid>

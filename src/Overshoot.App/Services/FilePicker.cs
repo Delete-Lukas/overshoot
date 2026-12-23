@@ -9,6 +9,8 @@ public interface IFilePicker
     IReadOnlyList<string> PickLogs();
 
     string? PickSaveCsv(string suggestedName);
+
+    string? PickSavePng(string suggestedName);
 }
 
 public sealed class FilePicker : IFilePicker
@@ -23,9 +25,13 @@ public sealed class FilePicker : IFilePicker
         return dialog.ShowDialog() == true ? dialog.FileNames : [];
     }
 
-    public string? PickSaveCsv(string suggestedName)
+    public string? PickSaveCsv(string suggestedName) => PickSave(suggestedName, ".csv", "CSV|*.csv");
+
+    public string? PickSavePng(string suggestedName) => PickSave(suggestedName, ".png", "PNG|*.png");
+
+    private static string? PickSave(string suggestedName, string ending, string filter)
     {
-        var dialog = new SaveFileDialog { FileName = suggestedName, DefaultExt = ".csv", Filter = "CSV|*.csv" };
+        var dialog = new SaveFileDialog { FileName = suggestedName, DefaultExt = ending, Filter = filter };
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     }
 }
