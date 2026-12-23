@@ -491,3 +491,6 @@ $RECYCLE.BIN/
 *.BBL
 *.bfl
 *.BFL
+
+# This folder contains source code, not log files
+!src/Overshoot.Core/Logs/
