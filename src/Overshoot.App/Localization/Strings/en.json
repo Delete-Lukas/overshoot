@@ -327,5 +327,6 @@
   "event_AngleMode": "Angle mode",
   "event_HorizonMode": "Horizon mode",
   "event_ModeChanged": "Mode changed",
-  "unit_hz": "Hz"
+  "unit_hz": "Hz",
+  "licenses": "Licenses"
 }

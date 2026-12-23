@@ -4,7 +4,7 @@
         xmlns:loc="clr-namespace:Overshoot.App.Localization"
         xmlns:controls="clr-namespace:Overshoot.App.Controls"
         xmlns:logs="clr-namespace:Overshoot.Core.Logs;assembly=Overshoot.Core"
-        Title="Overshoot" Width="1360" Height="860" MinWidth="820" MinHeight="560"
+        Title="Overshoot" Icon="Assets/overshoot.ico" Width="1360" Height="860" MinWidth="820" MinHeight="560"
         WindowStartupLocation="CenterScreen" AllowDrop="True"
         Background="{StaticResource WindowBrush}" Foreground="{StaticResource TextBrush}"
         UseLayoutRounding="True">
@@ -49,6 +49,7 @@
             </MenuItem>
             <MenuItem Header="{loc:T menu_help}">
                 <MenuItem Header="{loc:T shortcuts}" Command="{Binding ToggleShortcutsCommand}" InputGestureText="F1" />
+                <MenuItem Header="{loc:T licenses}" Click="OnLicenses" />
             </MenuItem>
         </Menu>
 

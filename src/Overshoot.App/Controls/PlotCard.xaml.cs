@@ -92,6 +92,7 @@ public partial class PlotCard : UserControl
             bar.Axis.TickLabelStyle.ForeColor = Color.FromHex("#9AA3AF");
             bar.Axis.FrameLineStyle.Color = Color.FromHex("#272C34");
             bar.Axis.MajorTickStyle.Color = bar.Axis.MinorTickStyle.Color = Color.FromHex("#272C34");
+            bar.Width = 10;
             bar.Label = "dB";
             bar.LabelStyle.ForeColor = Color.FromHex("#9AA3AF");
             bar.LabelStyle.FontSize = 11;

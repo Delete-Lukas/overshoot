@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
+using Overshoot.App;
 using Overshoot.App.Localization;
 using Overshoot.App.Services;
 using Overshoot.App.Tools;
@@ -77,6 +78,13 @@ public partial class LocalizationTests
         Assert.All(Enum.GetNames<FlightEventKind>(), name => Assert.Contains($"event_{name}", English.Keys));
         Assert.All(Enum.GetNames<Confidence>(), name => Assert.Contains($"confidence_{name}", English.Keys));
         Assert.All(Enum.GetNames<HintCode>(), name => Assert.Contains($"hint_{name}_evidence", English.Keys));
+    }
+
+    [Fact]
+    public void Licenses_are_inside_the_app()
+    {
+        string text = LicensesWindow.ReadAll();
+        Assert.All((string[])["MIT License", "ScottPlot", "HelixToolkit", "GLFW", "ANGLE", ".NET"], part => Assert.Contains(part, text));
     }
 
     private static string[] Placeholders(string text) => [.. PlaceholderPattern().Matches(text).Select(m => m.Value).Order()];

@@ -76,6 +76,8 @@ public partial class MainWindow : Window
             TryCopy(() => Clipboard.SetImage(RenderPage()));
     }
 
+    private void OnLicenses(object sender, RoutedEventArgs e) => new LicensesWindow { Owner = this }.ShowDialog();
+
     /// <summary>The clipboard belongs to all programs, so it can be busy for a moment.</summary>
     public static void TryCopy(Action copy)
     {

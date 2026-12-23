@@ -8,11 +8,17 @@
     <AssemblyName>Overshoot</AssemblyName>
     <RootNamespace>Overshoot.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\overshoot.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
     <!-- The texts of the app, one file per language. -->
     <EmbeddedResource Include="Localization\Strings\*.json" LogicalName="Strings.%(Filename).json" />
+    <!-- The licenses must be part of every copy, so they are inside the .exe. -->
+    <EmbeddedResource Include="..\..\LICENSE" LogicalName="Licenses.0" />
+    <EmbeddedResource Include="..\..\THIRD-PARTY-NOTICES.md" LogicalName="Licenses.1" />
+    <EmbeddedResource Include="..\..\licenses\*.txt" LogicalName="Licenses.2.%(Filename)" />
+    <Resource Include="Assets\overshoot.ico" />
   </ItemGroup>
 
   <ItemGroup>
